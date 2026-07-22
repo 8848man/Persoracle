@@ -38,6 +38,12 @@ const uiStore = window.createPersoracleUiStore({
     activeLanguage = lang;
   }
 });
+const apiClient = window.createPersoracleApiClient({
+  fetch: window.fetch.bind(window),
+  location: window.location,
+  setTimeout: window.setTimeout.bind(window),
+  clearTimeout: window.clearTimeout.bind(window)
+});
 const projectStore = window.createPersoracleProjectStore({
   createProject: store.createProject
 });
@@ -641,28 +647,11 @@ async function syncNarrativeIntoFields(shouldToast, options = {}) {
 }
 
 function canUseLocalAiServer() {
-  return window.location.protocol.startsWith("http") && ["127.0.0.1", "localhost"].includes(window.location.hostname);
+  return apiClient.canUseLocalAiServer();
 }
 
 async function requestLocalAi(path, payload) {
-  if (!canUseLocalAiServer()) return null;
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 45000);
-  try {
-    const response = await fetch(`/api/ai/${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-      signal: controller.signal
-    });
-    if (!response.ok) return null;
-    const data = await response.json();
-    return data.result || null;
-  } catch {
-    return null;
-  } finally {
-    window.clearTimeout(timeout);
-  }
+  return apiClient.requestAi(path, payload);
 }
 
 function normalizeSyncedFields(input) {

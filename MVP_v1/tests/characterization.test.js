@@ -9,6 +9,7 @@ const MVP_ROOT = path.resolve(__dirname, "..");
 const APP_PATH = path.join(MVP_ROOT, "app.js");
 const SHARED_CONSTANTS_PATH = path.join(MVP_ROOT, "src", "shared", "constants", "app-constants.js");
 const SHARED_I18N_PATH = path.join(MVP_ROOT, "src", "shared", "i18n", "messages.js");
+const API_CLIENT_PATH = path.join(MVP_ROOT, "src", "shared", "services", "api-client.js");
 const SHARED_STATE_PATH = path.join(MVP_ROOT, "src", "shared", "state", "app-store.js");
 const UI_STATE_PATH = path.join(MVP_ROOT, "src", "shared", "state", "ui-store.js");
 const PROJECT_STATE_PATH = path.join(MVP_ROOT, "src", "features", "project", "state", "project-store.js");
@@ -66,6 +67,7 @@ async function exerciseAppCharacterization() {
   const appCode = fs.readFileSync(APP_PATH, "utf8");
   const sharedConstantsCode = fs.readFileSync(SHARED_CONSTANTS_PATH, "utf8");
   const sharedI18nCode = fs.readFileSync(SHARED_I18N_PATH, "utf8");
+  const apiClientCode = fs.readFileSync(API_CLIENT_PATH, "utf8");
   const sharedStateCode = fs.readFileSync(SHARED_STATE_PATH, "utf8");
   const uiStateCode = fs.readFileSync(UI_STATE_PATH, "utf8");
   const projectStateCode = fs.readFileSync(PROJECT_STATE_PATH, "utf8");
@@ -109,6 +111,7 @@ async function exerciseAppCharacterization() {
   const testScript = `
 ${sharedConstantsCode}
 ${sharedI18nCode}
+${apiClientCode}
 ${sharedStateCode}
 ${uiStateCode}
 ${projectStateCode}
@@ -251,13 +254,14 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.statusCode, 200, "home page is served");
     assert.strictEqual(home.body.includes("./src/shared/constants/app-constants.js"), true, "home page loads the shared constants script");
     assert.strictEqual(home.body.includes("./src/shared/i18n/messages.js"), true, "home page loads the shared i18n script");
+    assert.strictEqual(home.body.includes("./src/shared/services/api-client.js"), true, "home page loads the shared API client script");
     assert.strictEqual(home.body.includes("./src/shared/state/app-store.js"), true, "home page loads the shared state script");
     assert.strictEqual(home.body.includes("./src/shared/state/ui-store.js"), true, "home page loads the UI state script");
     assert.strictEqual(home.body.includes("./src/features/project/state/project-store.js"), true, "home page loads the project state script");
 
     const appJs = await requestText(port, "/app.js");
     assert.strictEqual(appJs.statusCode, 200, "static app.js is served");
-    assert.strictEqual(appJs.body.includes("window.createPersoracleProjectStore"), true, "static app.js reads the project state boundary");
+    assert.strictEqual(appJs.body.includes("window.createPersoracleApiClient"), true, "static app.js reads the shared API client boundary");
 
     const sharedConstantsJs = await requestText(port, "/src/shared/constants/app-constants.js");
     assert.strictEqual(sharedConstantsJs.statusCode, 200, "shared constants script is served");
@@ -265,6 +269,10 @@ async function exerciseServerCharacterization() {
 
     const sharedI18nJs = await requestText(port, "/src/shared/i18n/messages.js");
     assert.strictEqual(sharedI18nJs.statusCode, 200, "shared i18n script is served");
+
+    const apiClientJs = await requestText(port, "/src/shared/services/api-client.js");
+    assert.strictEqual(apiClientJs.statusCode, 200, "shared API client script is served");
+    assert.strictEqual(apiClientJs.body.includes("createPersoracleApiClient"), true, "shared API client script exports the API client factory");
 
     const sharedStateJs = await requestText(port, "/src/shared/state/app-store.js");
     assert.strictEqual(sharedStateJs.statusCode, 200, "shared state script is served");
@@ -286,6 +294,7 @@ async function main() {
   syntaxCheck(APP_PATH);
   syntaxCheck(SHARED_CONSTANTS_PATH);
   syntaxCheck(SHARED_I18N_PATH);
+  syntaxCheck(API_CLIENT_PATH);
   syntaxCheck(SHARED_STATE_PATH);
   syntaxCheck(UI_STATE_PATH);
   syntaxCheck(PROJECT_STATE_PATH);

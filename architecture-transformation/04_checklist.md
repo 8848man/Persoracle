@@ -93,6 +93,16 @@ After every completed loop, the agent MUST append a new record to this section a
 - [x] Phase Report checklist completed.
 - [x] Next Phase checklist completed with persona-specific state/service boundaries identified next.
 
+### Loop Record: 2026-07-22 / `Phase 8: Shared API Client Boundary`
+
+- [x] Planning checklist completed for `Phase 8: Frontend API Client and Service Boundary`, scoped to the shared API client only.
+- [x] Implementation checklist completed without feature, UX, API response, prompt, or localStorage changes.
+- [x] Validation checklist completed with `node MVP_v1\tests\characterization.test.js`, `node --check MVP_v1\app.js`, `node --check MVP_v1\server.js`, `node --check MVP_v1\src\shared\services\api-client.js`, `node --check MVP_v1\tests\characterization.test.js`, `git diff --check`, characterization runtime probes for `/`, `/app.js`, and `/src/shared/services/api-client.js`, plus an API-client probe confirming request path, method, headers, serialization, timeout, result unwrapping, and non-http fallback behavior remain stable.
+- [x] Architecture Review checklist completed with raw `fetch`-based AI transport moved from `app.js` into `src/shared/services/api-client.js`, creating a reusable service layer entry point while preserving existing endpoint contracts.
+- [x] Commit Readiness checklist completed for this phase and ready to commit with the shared API client boundary change set only.
+- [x] Phase Report checklist completed.
+- [x] Next Phase checklist completed with summary/project-sync feature services identified next.
+
 ## 1. Planning Checklist
 
 - [ ] Read `architecture-transformation/00_master_plan.md`.
