@@ -90,6 +90,12 @@ const interviewService = window.createPersoracleInterviewService({
   getFeedbackView,
   normalizeEnum
 });
+const summaryCardComponent = window.createPersoracleSummaryCardComponent({
+  t,
+  escapeHTML,
+  getSummaryView,
+  getEmptySummaryPreview
+});
 const summaryService = window.createPersoracleSummaryService({
   t,
   currentLang,
@@ -858,65 +864,11 @@ function renderProjectChrome() {
 
 function renderSummary() {
   const project = getActiveProject();
-  els.summaryCard.classList.toggle("is-loading", summaryGenerationActive);
-  els.summaryCard.classList.toggle("is-ready", Boolean(project.summary) && !summaryGenerationActive);
-  els.summaryCard.classList.toggle("is-empty", !project.summary && !summaryGenerationActive);
-
-  if (summaryGenerationActive) {
-    els.summaryCard.innerHTML = `
-      <div class="skeleton-block wide"></div>
-      <div class="skeleton-row"><span></span><span></span></div>
-      <div class="skeleton-list"><span></span><span></span><span></span></div>
-    `;
-    return;
-  }
-
-  if (!project.summary) {
-    const preview = getEmptySummaryPreview(project);
-    els.summaryCard.innerHTML = `
-      <div class="summary-preview-content">
-        <p class="eyebrow">${escapeHTML(t("summary.title"))}</p>
-        <h3>${escapeHTML(preview.oneLine)}</h3>
-        <div class="summary-grid">
-          <article class="summary-point">
-            <span>${escapeHTML(t("summary.audience"))}</span>
-            <p>${escapeHTML(preview.audience)}</p>
-          </article>
-          <article class="summary-point">
-            <span>${escapeHTML(t("summary.valueProof"))}</span>
-            <p>${escapeHTML(preview.valueProof)}</p>
-          </article>
-          <article class="summary-point">
-            <span>${escapeHTML(t("summary.unknown"))}</span>
-            <p>${escapeHTML(preview.unknown)}</p>
-          </article>
-        </div>
-      </div>
-      <div class="summary-empty-cta">
-        <button class="btn primary" type="button" data-generate-summary>${escapeHTML(t("summary.generateCta"))}</button>
-      </div>
-    `;
-    return;
-  }
-  const summary = getSummaryView(project);
-  els.summaryCard.innerHTML = `
-    <p class="eyebrow">${escapeHTML(t("summary.title"))}</p>
-    <h3>${escapeHTML(summary.oneLine)}</h3>
-    <div class="summary-grid">
-      <article class="summary-point">
-        <span>${escapeHTML(t("summary.audience"))}</span>
-        <p>${escapeHTML(summary.audience)}</p>
-      </article>
-      <article class="summary-point">
-        <span>${escapeHTML(t("summary.valueProof"))}</span>
-        <p>${escapeHTML(summary.valueProof)}</p>
-      </article>
-      <article class="summary-point">
-        <span>${escapeHTML(t("summary.unknown"))}</span>
-        <p>${escapeHTML(summary.unknowns[0])}</p>
-      </article>
-    </div>
-  `;
+  const rendered = summaryCardComponent.renderSummaryCard(project, summaryGenerationActive);
+  els.summaryCard.classList.toggle("is-loading", rendered.state === "loading");
+  els.summaryCard.classList.toggle("is-ready", rendered.state === "ready");
+  els.summaryCard.classList.toggle("is-empty", rendered.state === "empty");
+  els.summaryCard.innerHTML = rendered.html;
 }
 
 function getEmptySummaryPreview(project) {

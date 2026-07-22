@@ -18,6 +18,7 @@ const PERSONA_RECOMMENDATION_SERVICE_PATH = path.join(MVP_ROOT, "src", "features
 const FEEDBACK_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "results", "services", "feedback-service.js");
 const RESULT_INSIGHT_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "results", "services", "result-insight-service.js");
 const INTERVIEW_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "interview", "services", "interview-service.js");
+const SUMMARY_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "summary", "components", "summary-card.js");
 const SUMMARY_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "summary", "services", "summary-service.js");
 const SERVER_PATH = path.join(MVP_ROOT, "server.js");
 
@@ -82,6 +83,7 @@ async function exerciseAppCharacterization() {
   const feedbackServiceCode = fs.readFileSync(FEEDBACK_SERVICE_PATH, "utf8");
   const resultInsightServiceCode = fs.readFileSync(RESULT_INSIGHT_SERVICE_PATH, "utf8");
   const interviewServiceCode = fs.readFileSync(INTERVIEW_SERVICE_PATH, "utf8");
+  const summaryCardComponentCode = fs.readFileSync(SUMMARY_CARD_COMPONENT_PATH, "utf8");
   const summaryServiceCode = fs.readFileSync(SUMMARY_SERVICE_PATH, "utf8");
   const storage = new Map();
   const context = {
@@ -132,6 +134,7 @@ ${personaRecommendationServiceCode}
 ${feedbackServiceCode}
 ${resultInsightServiceCode}
 ${interviewServiceCode}
+${summaryCardComponentCode}
 ${summaryServiceCode}
 ${appCode}
 (async () => {
@@ -418,6 +421,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes("./src/features/results/services/feedback-service.js"), true, "home page loads the feedback service script");
     assert.strictEqual(home.body.includes("./src/features/results/services/result-insight-service.js"), true, "home page loads the result insight service script");
     assert.strictEqual(home.body.includes("./src/features/interview/services/interview-service.js"), true, "home page loads the interview service script");
+    assert.strictEqual(home.body.includes("./src/features/summary/components/summary-card.js"), true, "home page loads the summary card component script");
     assert.strictEqual(home.body.includes("./src/features/summary/services/summary-service.js"), true, "home page loads the summary service script");
 
     const appJs = await requestText(port, "/app.js");
@@ -428,6 +432,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(appJs.body.includes("window.createPersoracleFeedbackService"), true, "static app.js reads the feedback service boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleResultInsightService"), true, "static app.js reads the result insight service boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleInterviewService"), true, "static app.js reads the interview service boundary");
+    assert.strictEqual(appJs.body.includes("window.createPersoracleSummaryCardComponent"), true, "static app.js reads the summary card component boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleSummaryService"), true, "static app.js reads the summary service boundary");
 
     const sharedConstantsJs = await requestText(port, "/src/shared/constants/app-constants.js");
@@ -473,6 +478,10 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(interviewServiceJs.statusCode, 200, "interview service script is served");
     assert.strictEqual(interviewServiceJs.body.includes("createPersoracleInterviewService"), true, "interview service script exports the interview service factory");
 
+    const summaryCardComponentJs = await requestText(port, "/src/features/summary/components/summary-card.js");
+    assert.strictEqual(summaryCardComponentJs.statusCode, 200, "summary card component script is served");
+    assert.strictEqual(summaryCardComponentJs.body.includes("createPersoracleSummaryCardComponent"), true, "summary card component script exports the summary card component factory");
+
     const summaryServiceJs = await requestText(port, "/src/features/summary/services/summary-service.js");
     assert.strictEqual(summaryServiceJs.statusCode, 200, "summary service script is served");
     assert.strictEqual(summaryServiceJs.body.includes("createPersoracleSummaryService"), true, "summary service script exports the summary service factory");
@@ -494,6 +503,7 @@ async function main() {
   syntaxCheck(FEEDBACK_SERVICE_PATH);
   syntaxCheck(RESULT_INSIGHT_SERVICE_PATH);
   syntaxCheck(INTERVIEW_SERVICE_PATH);
+  syntaxCheck(SUMMARY_CARD_COMPONENT_PATH);
   syntaxCheck(SUMMARY_SERVICE_PATH);
   syntaxCheck(SERVER_PATH);
   await exerciseAppCharacterization();
