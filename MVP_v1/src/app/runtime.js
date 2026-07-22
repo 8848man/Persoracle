@@ -162,6 +162,23 @@ const resultsPage = window.createPersoracleResultsPage({
   renderValidationCard
 });
 const progressPanelComponent = window.createPersoracleProgressPanelComponent();
+const resultsWorkflow = window.createPersoracleResultsWorkflow({
+  document,
+  els,
+  t,
+  feedbackService,
+  resultInsightService,
+  progressPanelComponent,
+  projectStore,
+  showToast,
+  setStep,
+  setButtonBusy,
+  saveState,
+  render,
+  delay,
+  getActiveProject,
+  getPersonaById
+});
 const personaCardComponent = window.createPersoraclePersonaCardComponent({
   t,
   escapeHTML,
@@ -1126,109 +1143,63 @@ function togglePersona(id) {
 }
 
 async function runValidation() {
-  const project = getActiveProject();
-  if (!project.summary) {
-    showToast(t("toast.summaryFirst"));
-    setStep("define");
-    return;
-  }
-  if (project.selectedPersonaIds.length < 3) {
-    showToast(t("toast.selectThree"));
-    setStep("personas");
-    return;
-  }
-  setButtonBusy(els.runValidation, true);
-  document.body.classList.add("is-busy");
-  const stages = [
-    { label: t("progress.queue"), value: 12 },
-    { label: t("progress.context"), value: 32 },
-    { label: t("progress.validation"), value: 62 },
-    { label: t("progress.insight"), value: 86 },
-    { label: t("progress.completed"), value: 100 }
-  ];
-  const selectedPersonas = project.selectedPersonaIds.map(getPersonaById).filter(Boolean);
-  const validationRequest = feedbackService.requestPersonaValidation(project, selectedPersonas);
-
-  updateProgress(stages[0]);
-  await delay(420);
-  updateProgress(stages[1]);
-  await delay(420);
-  updateProgress(stages[2]);
-  await delay(420);
-  updateProgress(stages[3]);
-
-  const feedback = await validationRequest;
-  const run = {
-    id: `run-${Date.now()}`,
-    status: "completed",
-    createdAt: new Date().toISOString(),
-    feedback
-  };
-  updateProgress(stages[4]);
-  project.validationRuns.unshift(run);
-  project.insights.unshift(...extractInsights(project, run));
-  projectStore.touchProject(project);
-  saveState();
-  setButtonBusy(els.runValidation, false);
-  document.body.classList.remove("is-busy");
-  render();
-  showToast(t("toast.validationSaved"));
+  await resultsWorkflow.runValidation();
 }
 
 function updateProgress(stage) {
-  progressPanelComponent.applyProgress(stage, els);
+  resultsWorkflow.updateProgress(stage);
 }
 
 function generateFeedback(persona, project, index) {
-  return feedbackService.generateFeedback(persona, project, index);
+  return resultsWorkflow.generateFeedback(persona, project, index);
 }
 
 function normalizeValidationFeedback(input, project) {
-  return feedbackService.normalizeValidationFeedback(input, project);
+  return resultsWorkflow.normalizeValidationFeedback(input, project);
 }
 
 function normalizeEnum(value, allowed, fallback) {
-  return feedbackService.normalizeEnum(value, allowed, fallback);
+  return resultsWorkflow.normalizeEnum(value, allowed, fallback);
 }
 
 function intentFromScore(score) {
-  return feedbackService.intentFromScore(score);
+  return resultsWorkflow.intentFromScore(score);
 }
 
 function buildVerdict(persona, intent, project = getActiveProject()) {
-  return feedbackService.buildVerdict(persona, intent, project);
+  return resultsWorkflow.buildVerdict(persona, intent, project);
 }
 
 function getPersonaDetailsForProject(persona, project) {
-  return feedbackService.getPersonaDetailsForProject(persona, project);
+  return resultsWorkflow.getPersonaDetailsForProject(persona, project);
 }
 
 function buildAdoptReason(persona, fact, personaDetails) {
-  return feedbackService.buildAdoptReason(persona, fact, personaDetails);
+  return resultsWorkflow.buildAdoptReason(persona, fact, personaDetails);
 }
 
 function buildRejectReason(persona, alternative, personaDetails) {
-  return feedbackService.buildRejectReason(persona, alternative, personaDetails);
+  return resultsWorkflow.buildRejectReason(persona, alternative, personaDetails);
 }
 
 function buildQuestion(persona, audience, personaDetails = "") {
-  return feedbackService.buildQuestion(persona, audience, personaDetails);
+  return resultsWorkflow.buildQuestion(persona, audience, personaDetails);
 }
 
 function buildImprovement(persona, personaDetails = "") {
-  return feedbackService.buildImprovement(persona, personaDetails);
+  return resultsWorkflow.buildImprovement(persona, personaDetails);
 }
 
 function getFeedbackView(feedback, persona, project) {
-  return feedbackService.getFeedbackView(feedback, persona, project);
+  return resultsWorkflow.getFeedbackView(feedback, persona, project);
 }
 
 function extractInsights(project, run) {
-  return resultInsightService.extractInsights(project, run);
+  return resultsWorkflow.extractInsights(project, run);
 }
 
 function getInsightView(insight) {
-  return resultInsightService.getInsightView(insight, getActiveProject());
+  return resultsWorkflow.getInsightView(insight);
 }
 
 function openPersonaDetail(id) {

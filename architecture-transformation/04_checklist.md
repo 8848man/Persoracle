@@ -393,6 +393,16 @@ After every completed loop, the agent MUST append a new record to this section a
 - [x] Phase Report checklist completed.
 - [x] Next Phase checklist completed with `Phase 11` continuation for remaining results validation and project/summary workflow extraction selected next.
 
+### Loop Record: 2026-07-22 / `Phase 11: Results Workflow Boundary`
+
+- [x] Planning checklist completed for `Phase 11: Frontend Feature Completion Audit`, scoped to moving validation run sequencing and results insight orchestration out of `MVP_v1\src\app\runtime.js` into the results feature.
+- [x] Implementation checklist completed with `MVP_v1\src\features\results\services\results-workflow.js` added as the results feature workflow boundary, while runtime preserved the same external function names through delegation wrappers only.
+- [x] Validation checklist completed with `node MVP_v1\tests\characterization.test.js`, `node --check MVP_v1\src\app\runtime.js`, `node --check MVP_v1\src\features\results\services\results-workflow.js`, full `MVP_v1/**/*.js` syntax checks, `git diff --check`, plus a static runtime probe confirming the results workflow script is served and loaded from `/`.
+- [x] Architecture Review checklist completed with validation progress sequencing, feedback normalization entrypoints, and insight extraction orchestration moved into the results feature layer without changing UI, API, or saved-state behavior.
+- [x] Commit Readiness checklist completed and ready to commit as `refactor: extract results workflow`.
+- [x] Phase Report checklist completed.
+- [x] Next Phase checklist completed with `Phase 11` continuation for remaining project/summary workflow extraction selected next.
+
 ## 1. Planning Checklist
 
 - [ ] Read `architecture-transformation/00_master_plan.md`.

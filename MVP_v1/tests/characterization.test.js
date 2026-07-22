@@ -33,6 +33,7 @@ const PROGRESS_PANEL_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "re
 const FEEDBACK_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "results", "components", "feedback-card.js");
 const FEEDBACK_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "results", "services", "feedback-service.js");
 const RESULT_INSIGHT_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "results", "services", "result-insight-service.js");
+const RESULTS_WORKFLOW_PATH = path.join(MVP_ROOT, "src", "features", "results", "services", "results-workflow.js");
 const INTERVIEW_PAGE_PATH = path.join(MVP_ROOT, "src", "features", "interview", "pages", "interview-page.js");
 const INTERVIEW_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "interview", "services", "interview-service.js");
 const INTERVIEW_WORKFLOW_PATH = path.join(MVP_ROOT, "src", "features", "interview", "services", "interview-workflow.js");
@@ -122,6 +123,7 @@ async function exerciseAppCharacterization() {
   const feedbackCardComponentCode = fs.readFileSync(FEEDBACK_CARD_COMPONENT_PATH, "utf8");
   const feedbackServiceCode = fs.readFileSync(FEEDBACK_SERVICE_PATH, "utf8");
   const resultInsightServiceCode = fs.readFileSync(RESULT_INSIGHT_SERVICE_PATH, "utf8");
+  const resultsWorkflowCode = fs.readFileSync(RESULTS_WORKFLOW_PATH, "utf8");
   const interviewPageCode = fs.readFileSync(INTERVIEW_PAGE_PATH, "utf8");
   const interviewServiceCode = fs.readFileSync(INTERVIEW_SERVICE_PATH, "utf8");
   const interviewWorkflowCode = fs.readFileSync(INTERVIEW_WORKFLOW_PATH, "utf8");
@@ -194,6 +196,7 @@ ${progressPanelComponentCode}
 ${feedbackCardComponentCode}
 ${feedbackServiceCode}
 ${resultInsightServiceCode}
+${resultsWorkflowCode}
 ${interviewPageCode}
 ${interviewServiceCode}
 ${interviewWorkflowCode}
@@ -747,6 +750,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes("./src/features/results/components/feedback-card.js"), true, "home page loads the feedback card component script");
     assert.strictEqual(home.body.includes("./src/features/results/services/feedback-service.js"), true, "home page loads the feedback service script");
     assert.strictEqual(home.body.includes("./src/features/results/services/result-insight-service.js"), true, "home page loads the result insight service script");
+    assert.strictEqual(home.body.includes("./src/features/results/services/results-workflow.js"), true, "home page loads the results workflow script");
     assert.strictEqual(home.body.includes("./src/features/interview/pages/interview-page.js"), true, "home page loads the interview page script");
     assert.strictEqual(home.body.includes("./src/features/interview/services/interview-service.js"), true, "home page loads the interview service script");
     assert.strictEqual(home.body.includes("./src/features/interview/services/interview-workflow.js"), true, "home page loads the interview workflow script");
@@ -778,6 +782,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleFeedbackCardComponent"), true, "app runtime reads the feedback card component boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleFeedbackService"), true, "app runtime reads the feedback service boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleResultInsightService"), true, "app runtime reads the result insight service boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoracleResultsWorkflow"), true, "app runtime reads the results workflow boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleInterviewPage"), true, "app runtime reads the interview page boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleInterviewService"), true, "app runtime reads the interview service boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleInterviewWorkflow"), true, "app runtime reads the interview workflow boundary");
@@ -879,6 +884,10 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(resultInsightServiceJs.statusCode, 200, "result insight service script is served");
     assert.strictEqual(resultInsightServiceJs.body.includes("createPersoracleResultInsightService"), true, "result insight service script exports the result insight service factory");
 
+    const resultsWorkflowJs = await requestText(port, "/src/features/results/services/results-workflow.js");
+    assert.strictEqual(resultsWorkflowJs.statusCode, 200, "results workflow script is served");
+    assert.strictEqual(resultsWorkflowJs.body.includes("createPersoracleResultsWorkflow"), true, "results workflow script exports the results workflow factory");
+
     const interviewPageJs = await requestText(port, "/src/features/interview/pages/interview-page.js");
     assert.strictEqual(interviewPageJs.statusCode, 200, "interview page script is served");
     assert.strictEqual(interviewPageJs.body.includes("createPersoracleInterviewPage"), true, "interview page script exports the interview page factory");
@@ -935,6 +944,7 @@ async function main() {
   syntaxCheck(FEEDBACK_CARD_COMPONENT_PATH);
   syntaxCheck(FEEDBACK_SERVICE_PATH);
   syntaxCheck(RESULT_INSIGHT_SERVICE_PATH);
+  syntaxCheck(RESULTS_WORKFLOW_PATH);
   syntaxCheck(INTERVIEW_PAGE_PATH);
   syntaxCheck(INTERVIEW_SERVICE_PATH);
   syntaxCheck(INTERVIEW_WORKFLOW_PATH);
