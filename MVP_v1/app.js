@@ -47,6 +47,15 @@ const apiClient = window.createPersoracleApiClient({
 const projectStore = window.createPersoracleProjectStore({
   createProject: store.createProject
 });
+const projectCardComponent = window.createPersoracleProjectCardComponent({
+  t,
+  escapeHTML,
+  compactLine,
+  getSummaryView,
+  getLatestRun,
+  averageSignal,
+  estimateProjectCompleteness
+});
 const projectBriefService = window.createPersoracleProjectBriefService({
   t,
   currentLang,
@@ -846,29 +855,14 @@ function getMissingBriefFields(project) {
 
 function renderWorkspace() {
   const activeProject = getActiveProject();
-  els.projectList.innerHTML = state.projects.map((project) => {
-    const latestRun = getLatestRun(project);
-    const signal = latestRun ? averageSignal(latestRun) : estimateProjectCompleteness(project);
-    const summary = getSummaryView(project);
-    const status = latestRun ? t("project.status.results") : project.summary ? t("project.status.summary") : t("project.status.draft");
-    return `
-      <button class="project-card ${project.id === state.activeProjectId ? "is-active" : ""}" type="button" data-open-project="${escapeHTML(project.id)}">
-        <div>
-          <p class="eyebrow">${escapeHTML(status)}</p>
-          <h3>${escapeHTML(project.name || t("project.untitled"))}</h3>
-          <p>${escapeHTML(compactLine(project.summary ? summary.oneLine : project.problem || t("project.noBrief")))}</p>
-        </div>
-        <div class="card-meta">
-          <span class="status-label">${escapeHTML(t("result.signal", { value: signal }))}</span>
-          <span class="status-label">${project.selectedPersonaIds.length} ${escapeHTML(t("metric.personas"))}</span>
-          <span class="status-label">${project.insights.length} ${escapeHTML(t("metric.insights"))}</span>
-        </div>
-      </button>
-    `;
-  }).join("");
+  els.projectList.innerHTML = state.projects.map((project) => renderProjectCard(project, state.activeProjectId)).join("");
   els.activeProjectName.textContent = activeProject.name || t("project.untitled");
   els.workspaceSelected.textContent = String(activeProject.selectedPersonaIds.length);
   els.workspaceSignal.textContent = String(getProjectSignal(activeProject));
+}
+
+function renderProjectCard(project, activeProjectId) {
+  return projectCardComponent.renderProjectCard(project, activeProjectId);
 }
 
 function renderProjectChrome() {

@@ -13,6 +13,7 @@ const API_CLIENT_PATH = path.join(MVP_ROOT, "src", "shared", "services", "api-cl
 const SHARED_STATE_PATH = path.join(MVP_ROOT, "src", "shared", "state", "app-store.js");
 const UI_STATE_PATH = path.join(MVP_ROOT, "src", "shared", "state", "ui-store.js");
 const PROJECT_STATE_PATH = path.join(MVP_ROOT, "src", "features", "project", "state", "project-store.js");
+const PROJECT_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "project", "components", "project-card.js");
 const PROJECT_BRIEF_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "project", "services", "project-brief-service.js");
 const PERSONA_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "personas", "components", "persona-card.js");
 const PERSONA_RECOMMENDATION_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "services", "persona-recommendation-service.js");
@@ -80,6 +81,7 @@ async function exerciseAppCharacterization() {
   const sharedStateCode = fs.readFileSync(SHARED_STATE_PATH, "utf8");
   const uiStateCode = fs.readFileSync(UI_STATE_PATH, "utf8");
   const projectStateCode = fs.readFileSync(PROJECT_STATE_PATH, "utf8");
+  const projectCardComponentCode = fs.readFileSync(PROJECT_CARD_COMPONENT_PATH, "utf8");
   const projectBriefServiceCode = fs.readFileSync(PROJECT_BRIEF_SERVICE_PATH, "utf8");
   const personaCardComponentCode = fs.readFileSync(PERSONA_CARD_COMPONENT_PATH, "utf8");
   const personaRecommendationServiceCode = fs.readFileSync(PERSONA_RECOMMENDATION_SERVICE_PATH, "utf8");
@@ -133,6 +135,7 @@ ${apiClientCode}
 ${sharedStateCode}
 ${uiStateCode}
 ${projectStateCode}
+${projectCardComponentCode}
 ${projectBriefServiceCode}
 ${personaCardComponentCode}
 ${personaRecommendationServiceCode}
@@ -184,6 +187,14 @@ ${appCode}
   blank.problem = "Users cannot find suitable spaces.";
   blank.solution = "A marketplace for short-term space rental.";
   assert.strictEqual(canGenerateSummary(blank), true, "problem and solution are enough for summary generation");
+  const workspaceProject = createProject();
+  workspaceProject.name = "Signal Lab";
+  workspaceProject.problem = "Slow validation";
+  workspaceProject.selectedPersonaIds = ["PP-001", "PP-002"];
+  workspaceProject.insights = [{ id: "ins-1" }];
+  const projectCardHtml = renderProjectCard(workspaceProject, workspaceProject.id);
+  assert.strictEqual(projectCardHtml.includes("project-card"), true, "project card rendering keeps the project card class");
+  assert.strictEqual(projectCardHtml.includes('data-open-project="'), true, "project card rendering keeps the open-project action");
   assert.strictEqual(countFilledBriefFields(blank), 2, "filled brief fields are counted consistently");
   assert.deepStrictEqual(
     getMissingBriefFields(blank),
@@ -428,6 +439,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes("./src/shared/state/app-store.js"), true, "home page loads the shared state script");
     assert.strictEqual(home.body.includes("./src/shared/state/ui-store.js"), true, "home page loads the UI state script");
     assert.strictEqual(home.body.includes("./src/features/project/state/project-store.js"), true, "home page loads the project state script");
+    assert.strictEqual(home.body.includes("./src/features/project/components/project-card.js"), true, "home page loads the project card component script");
     assert.strictEqual(home.body.includes("./src/features/project/services/project-brief-service.js"), true, "home page loads the project brief service script");
     assert.strictEqual(home.body.includes("./src/features/personas/components/persona-card.js"), true, "home page loads the persona card component script");
     assert.strictEqual(home.body.includes("./src/features/personas/services/persona-recommendation-service.js"), true, "home page loads the persona recommendation service script");
@@ -441,6 +453,7 @@ async function exerciseServerCharacterization() {
     const appJs = await requestText(port, "/app.js");
     assert.strictEqual(appJs.statusCode, 200, "static app.js is served");
     assert.strictEqual(appJs.body.includes("window.createPersoracleApiClient"), true, "static app.js reads the shared API client boundary");
+    assert.strictEqual(appJs.body.includes("window.createPersoracleProjectCardComponent"), true, "static app.js reads the project card component boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleProjectBriefService"), true, "static app.js reads the project brief service boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoraclePersonaCardComponent"), true, "static app.js reads the persona card component boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoraclePersonaRecommendationService"), true, "static app.js reads the persona recommendation service boundary");
@@ -473,6 +486,10 @@ async function exerciseServerCharacterization() {
     const projectStateJs = await requestText(port, "/src/features/project/state/project-store.js");
     assert.strictEqual(projectStateJs.statusCode, 200, "project state script is served");
     assert.strictEqual(projectStateJs.body.includes("createPersoracleProjectStore"), true, "project state script exports the project store factory");
+
+    const projectCardComponentJs = await requestText(port, "/src/features/project/components/project-card.js");
+    assert.strictEqual(projectCardComponentJs.statusCode, 200, "project card component script is served");
+    assert.strictEqual(projectCardComponentJs.body.includes("createPersoracleProjectCardComponent"), true, "project card component script exports the project card component factory");
 
     const projectBriefServiceJs = await requestText(port, "/src/features/project/services/project-brief-service.js");
     assert.strictEqual(projectBriefServiceJs.statusCode, 200, "project brief service script is served");
@@ -522,6 +539,7 @@ async function main() {
   syntaxCheck(SHARED_STATE_PATH);
   syntaxCheck(UI_STATE_PATH);
   syntaxCheck(PROJECT_STATE_PATH);
+  syntaxCheck(PROJECT_CARD_COMPONENT_PATH);
   syntaxCheck(PROJECT_BRIEF_SERVICE_PATH);
   syntaxCheck(PERSONA_CARD_COMPONENT_PATH);
   syntaxCheck(PERSONA_RECOMMENDATION_SERVICE_PATH);
