@@ -12,6 +12,7 @@ const SHARED_I18N_PATH = path.join(MVP_ROOT, "src", "shared", "i18n", "messages.
 const API_CLIENT_PATH = path.join(MVP_ROOT, "src", "shared", "services", "api-client.js");
 const SHARED_STATE_PATH = path.join(MVP_ROOT, "src", "shared", "state", "app-store.js");
 const UI_STATE_PATH = path.join(MVP_ROOT, "src", "shared", "state", "ui-store.js");
+const OVERLAY_UI_PATH = path.join(MVP_ROOT, "src", "shared", "components", "overlay-ui.js");
 const PROJECT_STATE_PATH = path.join(MVP_ROOT, "src", "features", "project", "state", "project-store.js");
 const PROJECT_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "project", "components", "project-card.js");
 const WORKSPACE_PAGE_PATH = path.join(MVP_ROOT, "src", "features", "project", "pages", "workspace-page.js");
@@ -87,6 +88,7 @@ async function exerciseAppCharacterization() {
   const apiClientCode = fs.readFileSync(API_CLIENT_PATH, "utf8");
   const sharedStateCode = fs.readFileSync(SHARED_STATE_PATH, "utf8");
   const uiStateCode = fs.readFileSync(UI_STATE_PATH, "utf8");
+  const overlayUiCode = fs.readFileSync(OVERLAY_UI_PATH, "utf8");
   const projectStateCode = fs.readFileSync(PROJECT_STATE_PATH, "utf8");
   const projectCardComponentCode = fs.readFileSync(PROJECT_CARD_COMPONENT_PATH, "utf8");
   const workspacePageCode = fs.readFileSync(WORKSPACE_PAGE_PATH, "utf8");
@@ -118,6 +120,7 @@ async function exerciseAppCharacterization() {
     document: {
       addEventListener: () => {},
       getElementById: () => null,
+      createElement: () => new FakeNode(),
       querySelectorAll: () => [],
       body: { classList: new ClassList() }
     },
@@ -150,6 +153,7 @@ ${sharedI18nCode}
 ${apiClientCode}
 ${sharedStateCode}
 ${uiStateCode}
+${overlayUiCode}
 ${projectStateCode}
 ${projectCardComponentCode}
 ${workspacePageCode}
@@ -618,6 +622,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes("./src/shared/services/api-client.js"), true, "home page loads the shared API client script");
     assert.strictEqual(home.body.includes("./src/shared/state/app-store.js"), true, "home page loads the shared state script");
     assert.strictEqual(home.body.includes("./src/shared/state/ui-store.js"), true, "home page loads the UI state script");
+    assert.strictEqual(home.body.includes("./src/shared/components/overlay-ui.js"), true, "home page loads the shared overlay UI script");
     assert.strictEqual(home.body.includes("./src/features/project/state/project-store.js"), true, "home page loads the project state script");
     assert.strictEqual(home.body.includes("./src/features/project/components/project-card.js"), true, "home page loads the project card component script");
     assert.strictEqual(home.body.includes("./src/features/project/pages/workspace-page.js"), true, "home page loads the workspace page script");
@@ -675,6 +680,9 @@ async function exerciseServerCharacterization() {
     const uiStateJs = await requestText(port, "/src/shared/state/ui-store.js");
     assert.strictEqual(uiStateJs.statusCode, 200, "UI state script is served");
     assert.strictEqual(uiStateJs.body.includes("createPersoracleUiStore"), true, "UI state script exports the UI store factory");
+    const overlayUiJs = await requestText(port, "/src/shared/components/overlay-ui.js");
+    assert.strictEqual(overlayUiJs.statusCode, 200, "shared overlay UI script is served");
+    assert.strictEqual(overlayUiJs.body.includes("createPersoracleOverlayUi"), true, "shared overlay UI script exports the overlay UI factory");
 
     const projectStateJs = await requestText(port, "/src/features/project/state/project-store.js");
     assert.strictEqual(projectStateJs.statusCode, 200, "project state script is served");
@@ -758,6 +766,7 @@ async function main() {
   syntaxCheck(API_CLIENT_PATH);
   syntaxCheck(SHARED_STATE_PATH);
   syntaxCheck(UI_STATE_PATH);
+  syntaxCheck(OVERLAY_UI_PATH);
   syntaxCheck(PROJECT_STATE_PATH);
   syntaxCheck(PROJECT_CARD_COMPONENT_PATH);
   syntaxCheck(WORKSPACE_PAGE_PATH);

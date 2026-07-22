@@ -44,6 +44,13 @@ const apiClient = window.createPersoracleApiClient({
   setTimeout: window.setTimeout.bind(window),
   clearTimeout: window.clearTimeout.bind(window)
 });
+const overlayUi = window.createPersoracleOverlayUi({
+  window,
+  document,
+  escapeHTML,
+  getToastElement: () => els.toast,
+  getDialogs: () => [els.personaDialog, els.libraryDialog, els.customDialog, els.interviewDialog]
+});
 const projectStore = window.createPersoracleProjectStore({
   createProject: store.createProject
 });
@@ -1565,71 +1572,31 @@ function setButtonBusy(button, busy) {
 }
 
 function showDialog(dialog) {
-  if (typeof dialog.showModal === "function") dialog.showModal();
-  else dialog.setAttribute("open", "open");
+  overlayUi.showDialog(dialog);
 }
 
 function getOpenDialog() {
-  return [els.personaDialog, els.libraryDialog, els.customDialog, els.interviewDialog]
-    .find((dialog) => dialog && dialog.open);
+  return overlayUi.getOpenDialog();
 }
 
 function showDialogToast(message, progress = false) {
-  const dialog = getOpenDialog();
-  if (!dialog) return;
-  const body = dialog.querySelector(".dialog-body");
-  if (!body) return;
-  let node = body.querySelector(".dialog-toast");
-  if (!node) {
-    node = document.createElement("div");
-    node.className = "dialog-toast";
-    node.setAttribute("role", "status");
-    node.setAttribute("aria-live", "polite");
-    const closeButton = body.querySelector(".dialog-close");
-    if (closeButton) closeButton.insertAdjacentElement("afterend", node);
-    else body.prepend(node);
-  }
-  node.classList.toggle("is-progress", progress);
-  node.classList.add("is-visible");
-  node.innerHTML = progress
-    ? `<span>${escapeHTML(message)}</span><span class="toast-progress" aria-hidden="true"><span></span></span>`
-    : escapeHTML(message);
-  window.clearTimeout(showDialogToast.timer);
-  if (!progress) {
-    showDialogToast.timer = window.setTimeout(() => node.remove(), 2600);
-  }
+  overlayUi.showDialogToast(message, progress);
 }
 
 function hideDialogToast(progressOnly = false) {
-  document.querySelectorAll(".dialog-toast").forEach((node) => {
-    if (!progressOnly || node.classList.contains("is-progress")) node.remove();
-  });
+  overlayUi.hideDialogToast(progressOnly);
 }
 
 function showToast(message) {
-  els.toast.classList.remove("is-progress");
-  els.toast.textContent = message;
-  els.toast.classList.add("is-visible");
-  window.clearTimeout(showToast.timer);
-  showDialogToast(message);
-  showToast.timer = window.setTimeout(() => els.toast.classList.remove("is-visible"), 2600);
+  overlayUi.showToast(message);
 }
 
 function showProgressToast(message) {
-  window.clearTimeout(showToast.timer);
-  els.toast.classList.add("is-visible", "is-progress");
-  els.toast.innerHTML = `
-    <span>${escapeHTML(message)}</span>
-    <span class="toast-progress" aria-hidden="true"><span></span></span>
-  `;
-  showDialogToast(message, true);
+  overlayUi.showProgressToast(message);
 }
 
 function hideProgressToast() {
-  if (!els.toast.classList.contains("is-progress")) return;
-  els.toast.classList.remove("is-progress", "is-visible");
-  els.toast.textContent = "";
-  hideDialogToast(true);
+  overlayUi.hideProgressToast();
 }
 
 function exportState() {
