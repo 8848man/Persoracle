@@ -127,6 +127,9 @@ const summaryCardComponent = window.createPersoracleSummaryCardComponent({
   getSummaryView,
   getEmptySummaryPreview
 });
+const summaryPage = window.createPersoracleSummaryPage({
+  renderSummaryCard: summaryCardComponent.renderSummaryCard
+});
 const summaryService = window.createPersoracleSummaryService({
   t,
   currentLang,
@@ -882,7 +885,7 @@ function renderProjectChrome() {
 
 function renderSummary() {
   const project = getActiveProject();
-  const rendered = summaryCardComponent.renderSummaryCard(project, summaryGenerationActive);
+  const rendered = summaryPage.renderSummaryPage(project, summaryGenerationActive);
   els.summaryCard.classList.toggle("is-loading", rendered.state === "loading");
   els.summaryCard.classList.toggle("is-ready", rendered.state === "ready");
   els.summaryCard.classList.toggle("is-empty", rendered.state === "empty");

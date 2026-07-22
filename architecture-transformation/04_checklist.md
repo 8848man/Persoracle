@@ -213,6 +213,16 @@ After every completed loop, the agent MUST append a new record to this section a
 - [x] Phase Report checklist completed.
 - [x] Next Phase checklist completed with `Phase 9: Summary Page Boundary` selected next from `architecture-transformation/06_recovery_status.md`.
 
+### Loop Record: 2026-07-22 / `Phase 9: Summary Page Boundary`
+
+- [x] Planning checklist completed for `Phase 9: Frontend Feature Page Boundaries`, scoped to the summary page boundary selected by `architecture-transformation/06_recovery_status.md`.
+- [x] Implementation checklist completed without feature, UX, API response, prompt, CSS class, DOM structure, or localStorage changes.
+- [x] Validation checklist completed with `node MVP_v1\tests\characterization.test.js`, `node --check MVP_v1\app.js`, `node --check MVP_v1\server.js`, `node --check MVP_v1\src\features\summary\pages\summary-page.js`, `node --check MVP_v1\tests\characterization.test.js`, full `MVP_v1/**/*.js` syntax checks, `git diff --check`, characterization static/runtime probes for `/`, `/app.js`, and `/src/features/summary/pages/summary-page.js`, plus a summary-page equivalence probe confirming loading, empty, and ready summary rendering remain aligned with `HEAD:MVP_v1/app.js`.
+- [x] Architecture Review checklist completed with summary page-level state and card selection moved from `MVP_v1/app.js` into `MVP_v1/src/features/summary/pages/summary-page.js`, while `app.js` retained DOM mounting and workflow orchestration only.
+- [x] Commit Readiness checklist completed and committed as the current `HEAD` for `refactor: extract summary page boundary`.
+- [x] Phase Report checklist completed.
+- [x] Next Phase checklist completed with `Phase 9: Personas Page Boundary` selected next.
+
 ## 1. Planning Checklist
 
 - [ ] Read `architecture-transformation/00_master_plan.md`.
