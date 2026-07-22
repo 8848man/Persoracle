@@ -1,0 +1,131 @@
+# Persoracle Per-Phase Checklist
+
+## Status
+
+This checklist MUST be followed for every Architecture Transformation phase.
+
+Agents MUST copy or mentally execute every item. A phase MUST NOT be committed until all applicable required items are checked.
+
+See also:
+
+- `00_master_plan.md` for overall execution flow.
+- `01_architecture.md` for architecture boundaries.
+- `02_phase_plan.md` for phase definitions.
+- `03_rules.md` for mandatory rules.
+- `05_definition_of_done.md` for final completion criteria.
+
+## 1. Planning Checklist
+
+- [ ] Read `architecture-transformation/00_master_plan.md`.
+- [ ] Read `architecture-transformation/01_architecture.md`.
+- [ ] Read `architecture-transformation/02_phase_plan.md`.
+- [ ] Read `architecture-transformation/03_rules.md`.
+- [ ] Run `git status --short`.
+- [ ] Run `git branch --show-current`.
+- [ ] Run `git log -1 --oneline`.
+- [ ] Identify whether the working tree is clean.
+- [ ] If the working tree is not clean, identify whether changes are from a previous phase, the user, or the current agent.
+- [ ] Do not overwrite user changes.
+- [ ] Identify the current backend layer state.
+- [ ] Identify the current frontend feature/module state.
+- [ ] Select exactly one phase.
+- [ ] State the architecture boundary created or strengthened by the phase.
+- [ ] State why this phase has higher architecture gain than smaller cleanup work.
+- [ ] State scope.
+- [ ] State non-scope.
+- [ ] State behavior that must remain unchanged.
+- [ ] State validation commands before implementation.
+
+## 2. Implementation Checklist
+
+- [ ] Modify only files required by the selected phase.
+- [ ] Do not add product features.
+- [ ] Do not change UX.
+- [ ] Do not change API response shapes.
+- [ ] Do not change prompt text.
+- [ ] Do not change localStorage keys.
+- [ ] Do not perform unrelated cleanup.
+- [ ] Preserve legacy API compatibility.
+- [ ] Preserve deterministic fallback behavior.
+- [ ] Keep moved code semantically identical unless the phase explicitly validates an equivalent boundary.
+- [ ] Keep public function behavior stable.
+- [ ] Keep CSS classes and DOM structure stable unless the phase has explicit UI compatibility coverage.
+- [ ] Place backend code in the correct layer.
+- [ ] Place frontend code in the correct feature or shared layer.
+- [ ] Do not put feature-specific code in shared.
+- [ ] Do not create circular dependencies.
+- [ ] Do not leave service logic in controllers.
+- [ ] Do not leave provider calls in services except through provider interfaces.
+- [ ] Do not leave raw request validation in services after a validation boundary exists.
+
+## 3. Validation Checklist
+
+- [ ] Run `node MVP_v1\tests\characterization.test.js`.
+- [ ] Run `node --check MVP_v1\app.js`.
+- [ ] Run `node --check MVP_v1\server.js`.
+- [ ] Run `node --check` for every changed JavaScript file.
+- [ ] For broad JS changes, run `Get-ChildItem -Path MVP_v1 -Recurse -Filter *.js | ForEach-Object { node --check $_.FullName }`.
+- [ ] Run `git diff --check`.
+- [ ] If backend routes changed, probe `/api/health`.
+- [ ] If static serving changed, probe `/`, `/app.js`, and at least one asset path.
+- [ ] If AI endpoints changed, probe at least one no-key endpoint and confirm stable error shape.
+- [ ] If validation changed, probe at least one validation error and confirm stable status, code, and message.
+- [ ] If frontend rendering changed, run available UI/browser/static probes.
+- [ ] If localStorage behavior changed, verify storage key and compatibility.
+- [ ] Record every validation command and result in the phase report.
+
+## 4. Architecture Review Checklist
+
+- [ ] Identify the layer or feature boundary created by this phase.
+- [ ] Identify which responsibility moved.
+- [ ] Identify the old owner of that responsibility.
+- [ ] Identify the new owner of that responsibility.
+- [ ] Confirm the new owner matches `01_architecture.md`.
+- [ ] Confirm coupling decreased or did not increase.
+- [ ] Confirm cohesion increased or did not decrease.
+- [ ] Confirm `server.js` got smaller or remained bootstrap-only if backend changed.
+- [ ] Confirm `app.js` got smaller or remained entry-only if frontend changed.
+- [ ] Confirm shared code is not a dumping ground.
+- [ ] Confirm no prompt text changed.
+- [ ] Confirm no API response shape changed.
+- [ ] Confirm no UX changed.
+- [ ] Confirm no new technical debt was introduced.
+- [ ] If review finds a problem, fix it before commit.
+
+## 5. Commit Readiness Checklist
+
+- [ ] Run `git status --short`.
+- [ ] Inspect `git diff --stat`.
+- [ ] Inspect relevant `git diff`.
+- [ ] Confirm diff contains only the selected phase.
+- [ ] Stage only files belonging to the selected phase.
+- [ ] Run `git diff --cached --check`.
+- [ ] Inspect `git diff --cached --stat`.
+- [ ] Confirm staged files match the phase scope.
+- [ ] Commit exactly one phase.
+- [ ] Use a commit message that names the architecture boundary.
+- [ ] After commit, run `git status --short`.
+- [ ] Record the commit hash.
+
+## 6. Phase Report Checklist
+
+- [ ] Report changed files.
+- [ ] Report architecture gain.
+- [ ] Report newly created or strengthened layer/feature boundary.
+- [ ] Report responsibility changes.
+- [ ] Report validation results.
+- [ ] Report behavior preservation evidence.
+- [ ] Report risks.
+- [ ] Report commit hash.
+- [ ] Report whether working tree is clean.
+- [ ] Recommend the next phase.
+
+## 7. Next Phase Checklist
+
+- [ ] Check `02_phase_plan.md`.
+- [ ] Select the next incomplete phase by architecture gain.
+- [ ] Confirm all tests passed in the current phase.
+- [ ] Confirm current phase is committed.
+- [ ] Confirm no behavior changed.
+- [ ] Confirm Architecture Review passed.
+- [ ] Do not start the next phase in the same commit.
