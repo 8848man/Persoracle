@@ -41,6 +41,8 @@ const INTERVIEW_WORKFLOW_PATH = path.join(MVP_ROOT, "src", "features", "intervie
 const SUMMARY_PAGE_PATH = path.join(MVP_ROOT, "src", "features", "summary", "pages", "summary-page.js");
 const SUMMARY_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "summary", "components", "summary-card.js");
 const SUMMARY_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "summary", "services", "summary-service.js");
+const SUMMARY_WORKFLOW_PATH = path.join(MVP_ROOT, "src", "features", "summary", "services", "summary-workflow.js");
+const APP_ROUTER_PATH = path.join(MVP_ROOT, "src", "app", "router.js");
 const SERVER_PATH = path.join(MVP_ROOT, "server.js");
 
 class ClassList {
@@ -132,6 +134,8 @@ async function exerciseAppCharacterization() {
   const summaryPageCode = fs.readFileSync(SUMMARY_PAGE_PATH, "utf8");
   const summaryCardComponentCode = fs.readFileSync(SUMMARY_CARD_COMPONENT_PATH, "utf8");
   const summaryServiceCode = fs.readFileSync(SUMMARY_SERVICE_PATH, "utf8");
+  const summaryWorkflowCode = fs.readFileSync(SUMMARY_WORKFLOW_PATH, "utf8");
+  const appRouterCode = fs.readFileSync(APP_ROUTER_PATH, "utf8");
   const storage = new Map();
   const context = {
     console,
@@ -206,6 +210,8 @@ ${interviewWorkflowCode}
 ${summaryPageCode}
 ${summaryCardComponentCode}
 ${summaryServiceCode}
+${summaryWorkflowCode}
+${appRouterCode}
 ${runtimeCode}
 (async () => {
   activeLanguage = "ko";
@@ -761,6 +767,8 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes("./src/features/summary/pages/summary-page.js"), true, "home page loads the summary page script");
     assert.strictEqual(home.body.includes("./src/features/summary/components/summary-card.js"), true, "home page loads the summary card component script");
     assert.strictEqual(home.body.includes("./src/features/summary/services/summary-service.js"), true, "home page loads the summary service script");
+    assert.strictEqual(home.body.includes("./src/features/summary/services/summary-workflow.js"), true, "home page loads the summary workflow script");
+    assert.strictEqual(home.body.includes("./src/app/router.js"), true, "home page loads the app router script");
     assert.strictEqual(home.body.includes("./src/app/runtime.js"), true, "home page loads the app runtime script");
 
     const appJs = await requestText(port, "/app.js");
@@ -794,6 +802,8 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleSummaryPage"), true, "app runtime reads the summary page boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleSummaryCardComponent"), true, "app runtime reads the summary card component boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleSummaryService"), true, "app runtime reads the summary service boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoracleSummaryWorkflow"), true, "app runtime reads the summary workflow boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoracleAppRouter"), true, "app runtime reads the app router boundary");
 
     const sharedConstantsJs = await requestText(port, "/src/shared/constants/app-constants.js");
     assert.strictEqual(sharedConstantsJs.statusCode, 200, "shared constants script is served");
@@ -920,6 +930,14 @@ async function exerciseServerCharacterization() {
     const summaryServiceJs = await requestText(port, "/src/features/summary/services/summary-service.js");
     assert.strictEqual(summaryServiceJs.statusCode, 200, "summary service script is served");
     assert.strictEqual(summaryServiceJs.body.includes("createPersoracleSummaryService"), true, "summary service script exports the summary service factory");
+
+    const summaryWorkflowJs = await requestText(port, "/src/features/summary/services/summary-workflow.js");
+    assert.strictEqual(summaryWorkflowJs.statusCode, 200, "summary workflow script is served");
+    assert.strictEqual(summaryWorkflowJs.body.includes("createPersoracleSummaryWorkflow"), true, "summary workflow script exports the summary workflow factory");
+
+    const appRouterJs = await requestText(port, "/src/app/router.js");
+    assert.strictEqual(appRouterJs.statusCode, 200, "app router script is served");
+    assert.strictEqual(appRouterJs.body.includes("createPersoracleAppRouter"), true, "app router script exports the app router factory");
   } finally {
     child.kill();
   }
@@ -961,6 +979,8 @@ async function main() {
   syntaxCheck(SUMMARY_PAGE_PATH);
   syntaxCheck(SUMMARY_CARD_COMPONENT_PATH);
   syntaxCheck(SUMMARY_SERVICE_PATH);
+  syntaxCheck(SUMMARY_WORKFLOW_PATH);
+  syntaxCheck(APP_ROUTER_PATH);
   syntaxCheck(SERVER_PATH);
   await exerciseAppCharacterization();
   await exerciseServerCharacterization();

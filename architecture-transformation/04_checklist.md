@@ -413,6 +413,16 @@ After every completed loop, the agent MUST append a new record to this section a
 - [x] Phase Report checklist completed.
 - [x] Next Phase checklist completed with `Phase 11` continuation for remaining summary workflow and app-shell cleanup selected next.
 
+### Loop Record: 2026-07-22 / `Phase 11: Summary Workflow and Router Boundary`
+
+- [x] Planning checklist completed for `Phase 11: Frontend Feature Completion Audit`, scoped to moving summary-generation orchestration into the summary feature and moving app-shell view/step navigation into `MVP_v1\src\app\router.js`.
+- [x] Implementation checklist completed with `MVP_v1\src\features\summary\services\summary-workflow.js` and `MVP_v1\src\app\router.js` added as new boundaries, while runtime preserved the same public function names through delegation wrappers only.
+- [x] Validation checklist completed with `node MVP_v1\tests\characterization.test.js`, `node --check MVP_v1\src\app\runtime.js`, `node --check MVP_v1\src\features\summary\services\summary-workflow.js`, `node --check MVP_v1\src\app\router.js`, full `MVP_v1/**/*.js` syntax checks, `git diff --check`, plus static runtime probes confirming the summary workflow and app router scripts are served and loaded from `/`.
+- [x] Architecture Review checklist completed with summary-generation lifecycle moved into the summary feature and app-shell step/view navigation moved into the app router layer, reducing direct runtime ownership of both feature flow and shell routing concerns.
+- [x] Commit Readiness checklist completed and ready to commit as `refactor: extract summary workflow and router`.
+- [x] Phase Report checklist completed.
+- [x] Next Phase checklist completed with `Phase 12: Final Architecture Audit` selected next.
+
 ## 1. Planning Checklist
 
 - [ ] Read `architecture-transformation/00_master_plan.md`.

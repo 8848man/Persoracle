@@ -60,6 +60,16 @@ const uiStore = window.createPersoracleUiStore({
     activeLanguage = lang;
   }
 });
+const appRouter = window.createPersoracleAppRouter({
+  window,
+  document,
+  uiStore,
+  saveState,
+  render,
+  resizeCanvas,
+  ensureRecommendations,
+  getActiveProject
+});
 const apiClient = window.createPersoracleApiClient({
   fetch: window.fetch.bind(window),
   location: window.location,
@@ -311,6 +321,28 @@ const summaryService = window.createPersoracleSummaryService({
   isDefaultProjectName,
   compactLine,
   requestAi: apiClient.requestAi
+});
+const summaryWorkflow = window.createPersoracleSummaryWorkflow({
+  els,
+  t,
+  summaryService,
+  projectStore,
+  showToast,
+  setButtonBusy,
+  renderSummary,
+  render,
+  saveState,
+  refreshRecommendationsWithAi,
+  syncNarrativeIntoFields,
+  countFilledBriefFields,
+  buildNarrativeFromStructured,
+  setBriefForm,
+  getActiveProject,
+  delay,
+  isSummaryGenerationActive: () => summaryGenerationActive,
+  setSummaryGenerationActive: (active) => {
+    summaryGenerationActive = active;
+  }
 });
 let personaLibraryReady = false;
 let state = store.loadState();
@@ -673,32 +705,15 @@ function render() {
 }
 
 function renderViews() {
-  const view = uiStore.getView(state);
-  const step = uiStore.getStep(state);
-  document.body.dataset.view = view;
-  els.landingView.hidden = view !== "landing";
-  els.workspaceView.hidden = view !== "workspace";
-  els.projectView.hidden = view !== "project";
-  document.querySelectorAll(".step-panel").forEach((panel) => {
-    panel.classList.toggle("is-active", panel.dataset.stepPanel === step);
-  });
-  document.querySelectorAll(".step-button").forEach((button) => {
-    button.classList.toggle("is-active", button.dataset.step === step);
-  });
+  appRouter.renderViews(state, els);
 }
 
 function showView(view) {
-  uiStore.setView(state, view);
-  saveState();
-  render();
-  if (view === "landing") window.setTimeout(resizeCanvas, 0);
+  appRouter.showView(view, state);
 }
 
 function setStep(step, shouldSave = true) {
-  if (!uiStore.setStep(state, step)) return;
-  if (step === "personas") ensureRecommendations(getActiveProject(), true);
-  if (shouldSave) saveState();
-  render();
+  appRouter.setStep(step, state, shouldSave);
 }
 
 function setBriefForm(project) {
@@ -785,7 +800,7 @@ function renderSummary() {
 }
 
 function getEmptySummaryPreview(project) {
-  return summaryService.getEmptySummaryPreview(project);
+  return summaryWorkflow.getEmptySummaryPreview(project);
 }
 
 function renderPersonas() {
@@ -839,62 +854,19 @@ function renderGlobalMetrics() {
 }
 
 async function runSummaryGeneration() {
-  if (summaryGenerationActive) return;
-  const project = getActiveProject();
-  if (!summaryService.canGenerateSummary(project)) {
-    showToast(t("toast.summaryUnavailable"));
-    return;
-  }
-  if (project.inputMode === "narrative") {
-    if (!project.narrative.trim() && countFilledBriefFields(project)) {
-      project.narrative = buildNarrativeFromStructured(project);
-      setBriefForm(project);
-    }
-    const synced = await syncNarrativeIntoFields(false);
-    if (!synced) {
-      showToast(t("toast.noNarrative"));
-      return;
-    }
-  }
-  setButtonBusy(els.summarizeProject, true);
-  summaryGenerationActive = true;
-  renderSummary();
-  try {
-    const [summary] = await Promise.all([
-      summaryService.requestProjectSummary(project),
-      delay(720)
-    ]);
-    project.summary = summary;
-    projectStore.touchProject(project);
-    await refreshRecommendationsWithAi(project, true);
-    saveState();
-    summaryGenerationActive = false;
-    setButtonBusy(els.summarizeProject, false);
-    render();
-    showToast(t("toast.summaryGenerated"));
-  } finally {
-    if (summaryGenerationActive) {
-      summaryGenerationActive = false;
-      setButtonBusy(els.summarizeProject, false);
-      renderSummary();
-    }
-  }
+  await summaryWorkflow.runSummaryGeneration();
 }
 
 function canGenerateSummary(project) {
-  return summaryService.canGenerateSummary(project);
+  return summaryWorkflow.canGenerateSummary(project);
 }
 
 function getProjectSummaryPayload(project) {
-  return summaryService.getProjectSummaryPayload(project);
+  return summaryWorkflow.getProjectSummaryPayload(project);
 }
 
 function getProjectAiPayload(project) {
-  return {
-    id: project.id,
-    ...getProjectSummaryPayload(project),
-    summary: getSummaryView(project)
-  };
+  return summaryWorkflow.getProjectAiPayload(project);
 }
 
 function getPersonaAiPayload(persona, project) {
@@ -945,7 +917,7 @@ function getFeedbackAiPayload(feedback, persona, project) {
 }
 
 function normalizeGeneratedSummary(input, project) {
-  return summaryService.normalizeGeneratedSummary(input, project);
+  return summaryWorkflow.normalizeGeneratedSummary(input, project);
 }
 
 function delay(ms) {
@@ -953,11 +925,11 @@ function delay(ms) {
 }
 
 function buildProjectSummary(project) {
-  return summaryService.buildProjectSummary(project);
+  return summaryWorkflow.buildProjectSummary(project);
 }
 
 function getSummaryView(project) {
-  return summaryService.getSummaryView(project);
+  return summaryWorkflow.getSummaryView(project);
 }
 
 function ensureRecommendations(project, selectIfEmpty) {
