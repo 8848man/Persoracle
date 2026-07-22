@@ -1,5 +1,15 @@
 (function registerPersoracleFeedbackService(globalObject) {
   function createPersoracleFeedbackService(deps) {
+    async function requestPersonaValidation(project, selectedPersonas) {
+      const input = await deps.requestAi("persona-validation", {
+        lang: deps.currentLang(),
+        project: deps.getProjectAiPayload(project),
+        personas: selectedPersonas.map((persona) => deps.getPersonaAiPayload(persona, project))
+      });
+      return normalizeValidationFeedback(input, project) ||
+        selectedPersonas.map((persona, index) => generateFeedback(persona, project, index));
+    }
+
     function generateFeedback(persona, project, index) {
       const completeness = deps.estimateProjectCompleteness(project);
       const personaBias = deps.hashString(`${persona.id}-${project.id}`) % 19;
@@ -148,6 +158,7 @@
     }
 
     return {
+      requestPersonaValidation,
       generateFeedback,
       normalizeValidationFeedback,
       normalizeEnum,

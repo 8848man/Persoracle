@@ -1,5 +1,13 @@
 (function registerPersoracleSummaryService(globalObject) {
   function createPersoracleSummaryService(deps) {
+    async function requestProjectSummary(project) {
+      const input = await deps.requestAi("project-summary", {
+        lang: deps.currentLang(),
+        project: getProjectSummaryPayload(project)
+      });
+      return normalizeGeneratedSummary(input, project) || buildProjectSummary(project);
+    }
+
     function canGenerateSummary(project) {
       if (!project) return false;
       const narrative = String(project.narrative || "").trim();
@@ -90,6 +98,7 @@
     }
 
     return {
+      requestProjectSummary,
       canGenerateSummary,
       getProjectSummaryPayload,
       buildProjectSummary,

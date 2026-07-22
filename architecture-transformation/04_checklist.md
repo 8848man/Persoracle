@@ -283,6 +283,16 @@ After every completed loop, the agent MUST append a new record to this section a
 - [x] Phase Report checklist completed.
 - [x] Next Phase checklist completed with `Phase 8: Persona Detail Service Boundary` selected next.
 
+### Loop Record: 2026-07-22 / `Phase 8: Remaining AI Workflow Service Boundary`
+
+- [x] Planning checklist completed for `Phase 8: Frontend API Client and Service Boundary`, scoped to the remaining summary, validation, and interview AI request/fallback ownership only.
+- [x] Implementation checklist completed without feature, UX, API response, prompt, CSS class, DOM structure, or localStorage changes.
+- [x] Validation checklist completed with `node MVP_v1\tests\characterization.test.js`, `node --check MVP_v1\app.js`, `node --check MVP_v1\server.js`, `node --check MVP_v1\src\features\summary\services\summary-service.js`, `node --check MVP_v1\src\features\results\services\feedback-service.js`, `node --check MVP_v1\src\features\interview\services\interview-service.js`, `node --check MVP_v1\tests\characterization.test.js`, full `MVP_v1/**/*.js` syntax checks, `git diff --check`, plus an AI workflow service equivalence probe confirming summary, validation, interview reply, and interview summary fallbacks remain aligned when the local AI API is unavailable.
+- [x] Architecture Review checklist completed with the remaining `project-summary`, `persona-validation`, `persona-interview`, and `interview-summary` request/fallback orchestration moved from `MVP_v1/app.js` into feature service modules, while `app.js` retained progress, persistence, and DOM orchestration only.
+- [x] Commit Readiness checklist completed and ready to commit as `refactor: extract ai workflow service methods`.
+- [x] Phase Report checklist completed.
+- [x] Next Phase checklist completed with `Phase 8: Persona Detail Service Boundary` selected next.
+
 ## 1. Planning Checklist
 
 - [ ] Read `architecture-transformation/00_master_plan.md`.

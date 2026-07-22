@@ -93,10 +93,13 @@ const personaRecommendationService = window.createPersoraclePersonaRecommendatio
 const feedbackService = window.createPersoracleFeedbackService({
   t,
   currentLang,
+  requestAi: apiClient.requestAi,
   clamp,
   hashString,
   compactLine,
   estimateProjectCompleteness,
+  getProjectAiPayload,
+  getPersonaAiPayload,
   getSummaryView,
   getPersonaInstance,
   getPersonaById,
@@ -149,7 +152,15 @@ const feedbackCardComponent = window.createPersoracleFeedbackCardComponent({
 });
 const interviewService = window.createPersoracleInterviewService({
   t,
+  currentLang,
+  requestAi: apiClient.requestAi,
+  getProjectAiPayload,
+  getPersonaAiPayload,
+  getFeedbackAiPayload,
+  compactLine,
+  getSummaryView,
   getPersonaDisplayName,
+  getPersonaLocalizedView,
   getFeedbackView,
   normalizeEnum
 });
@@ -172,7 +183,8 @@ const summaryService = window.createPersoracleSummaryService({
   t,
   currentLang,
   isDefaultProjectName,
-  compactLine
+  compactLine,
+  requestAi: apiClient.requestAi
 });
 let state = store.loadState();
 let personaLibraryReady = false;
@@ -741,14 +753,6 @@ async function syncNarrativeIntoFields(shouldToast, options = {}) {
   return true;
 }
 
-function canUseLocalAiServer() {
-  return apiClient.canUseLocalAiServer();
-}
-
-async function requestLocalAi(path, payload) {
-  return apiClient.requestAi(path, payload);
-}
-
 function normalizeSyncedFields(input) {
   return projectBriefService.normalizeSyncedFields(input);
 }
@@ -953,11 +957,11 @@ async function runSummaryGeneration() {
   summaryGenerationActive = true;
   renderSummary();
   try {
-    const [aiSummary] = await Promise.all([
-      requestLocalAi("project-summary", { lang: currentLang(), project: summaryService.getProjectSummaryPayload(project) }),
+    const [summary] = await Promise.all([
+      summaryService.requestProjectSummary(project),
       delay(720)
     ]);
-    project.summary = summaryService.normalizeGeneratedSummary(aiSummary, project) || summaryService.buildProjectSummary(project);
+    project.summary = summary;
     projectStore.touchProject(project);
     await refreshRecommendationsWithAi(project, true);
     saveState();
@@ -1326,11 +1330,7 @@ async function runValidation() {
     { label: t("progress.completed"), value: 100 }
   ];
   const selectedPersonas = project.selectedPersonaIds.map(getPersonaById).filter(Boolean);
-  const aiValidation = requestLocalAi("persona-validation", {
-    lang: currentLang(),
-    project: getProjectAiPayload(project),
-    personas: selectedPersonas.map((persona) => getPersonaAiPayload(persona, project))
-  });
+  const validationRequest = feedbackService.requestPersonaValidation(project, selectedPersonas);
 
   updateProgress(stages[0]);
   await delay(420);
@@ -1340,8 +1340,7 @@ async function runValidation() {
   await delay(420);
   updateProgress(stages[3]);
 
-  const feedback = normalizeValidationFeedback(await aiValidation, project) ||
-    project.selectedPersonaIds.map((id, index) => generateFeedback(getPersonaById(id), project, index));
+  const feedback = await validationRequest;
   const run = {
     id: `run-${Date.now()}`,
     status: "completed",
@@ -1586,14 +1585,7 @@ async function sendInterviewMessage() {
   const messages = currentInterview.messages
     .filter((message) => !message.pending)
     .map((message) => ({ role: message.role, content: message.content }));
-  const aiReply = await requestLocalAi("persona-interview", {
-    lang: currentLang(),
-    project: getProjectAiPayload(project),
-    persona: getPersonaAiPayload(persona, project),
-    feedback: getFeedbackAiPayload(feedback, persona, project),
-    messages
-  });
-  pendingMessage.content = normalizeInterviewReply(aiReply) || buildInterviewReply(question, persona, feedback, project);
+  pendingMessage.content = await interviewService.requestInterviewReply(question, persona, feedback, project, messages);
   delete pendingMessage.pending;
   setButtonBusy(els.sendInterview, false);
   els.interviewInput.disabled = false;
@@ -1606,22 +1598,7 @@ function normalizeInterviewReply(input) {
 }
 
 function buildInterviewReply(question, persona, feedback, project) {
-  const displayName = getPersonaDisplayName(persona, project);
-  const lower = question.toLowerCase();
-  const view = getFeedbackView(feedback, persona, project);
-  const personaView = getPersonaLocalizedView(persona);
-  const summary = getSummaryView(project);
-  const fact = summary ? summary.solution : project.solution || t("feedback.defaultFact");
-  if (lower.includes("price") || lower.includes("pricing") || lower.includes("cost") || lower.includes("가격") || lower.includes("비용")) {
-    return t("interview.replyPrice", { name: displayName, question: view.unansweredQuestion });
-  }
-  if (lower.includes("why") || lower.includes("reject") || lower.includes("왜") || lower.includes("거절")) {
-    return t("interview.replyWhy", { name: displayName, goal: personaView.goal, pain: personaView.pain.toLowerCase() });
-  }
-  if (lower.includes("improve") || lower.includes("change") || lower.includes("개선") || lower.includes("변경")) {
-    return t("interview.replyImprove", { name: displayName, improvement: view.improvement, fact: compactLine(fact) });
-  }
-  return t("interview.replyDefault", { name: displayName, adoptReason: view.adoptReason, rejectReason: view.rejectReason });
+  return interviewService.buildInterviewReply(question, persona, feedback, project);
 }
 
 async function closeInterviewWithSummary() {
@@ -1636,15 +1613,7 @@ async function closeInterviewWithSummary() {
   els.interviewInput.disabled = true;
   showProgressToast(t("toast.interviewSummarizing"));
   try {
-    const aiSummary = await requestLocalAi("interview-summary", {
-      lang: currentLang(),
-      project: getProjectAiPayload(project),
-      persona: getPersonaAiPayload(persona, project),
-      feedback: getFeedbackAiPayload(feedback, persona, project),
-      messages
-    });
-    const summary = normalizeInterviewSummary(aiSummary, currentInterview, persona, feedback, project) ||
-      buildLocalInterviewSummary(currentInterview, persona, feedback, project);
+    const summary = await interviewService.requestInterviewSummary(currentInterview, persona, feedback, project, messages);
     project.interviewSummaries.unshift(summary);
     project.insights.unshift({
       id: `ins-${Date.now()}-interview`,

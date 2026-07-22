@@ -332,6 +332,10 @@ ${appCode}
   const localizedFallback = getSummaryView(blank);
   assert.notStrictEqual(localizedFallback.oneLine, "English summary", "summary view rebuilds when language differs");
   blank.summary = null;
+  const requestedSummary = await summaryService.requestProjectSummary(blank);
+  const fallbackSummary = buildProjectSummary(blank);
+  assert.strictEqual(requestedSummary.oneLine, fallbackSummary.oneLine, "summary service request fallback keeps the same one-line summary when AI is unavailable");
+  assert.strictEqual(requestedSummary.solution, fallbackSummary.solution, "summary service request fallback keeps the same solution summary when AI is unavailable");
 
   const recommendationProject = createProject();
   recommendationProject.selectedPersonaIds = ["PP-001", "PP-001", "PP-002", "missing-id"];
@@ -422,6 +426,9 @@ ${appCode}
   });
   assert.strictEqual(normalizedFeedback[0].score, 88, "AI feedback normalization preserves provided score");
   assert.strictEqual(normalizedFeedback[0].verdict, "High conviction", "AI feedback normalization preserves provided verdict");
+  const requestedFeedback = await feedbackService.requestPersonaValidation({ ...blank, selectedPersonaIds: [persona.id] }, [persona]);
+  assert.strictEqual(requestedFeedback[0].personaId, persona.id, "feedback service request fallback keeps the same persona identity when AI is unavailable");
+  assert.strictEqual(requestedFeedback[0].score, generateFeedback(persona, blank, 0).score, "feedback service request fallback keeps the same deterministic score when AI is unavailable");
   assert.strictEqual(
     getFeedbackView(normalizedFeedback[0], persona, blank).verdict,
     "High conviction",
@@ -434,6 +441,12 @@ ${appCode}
     normalizeInterviewReply({ reply: "  Thanks for clarifying.  " }),
     "Thanks for clarifying.",
     "interview reply normalization still trims provider replies"
+  );
+  const requestedInterviewReply = await interviewService.requestInterviewReply("Why reject?", persona, normalizedFeedback[0], blank, [{ role: "user", content: "Why reject?" }]);
+  assert.strictEqual(
+    requestedInterviewReply,
+    buildInterviewReply("Why reject?", persona, normalizedFeedback[0], blank),
+    "interview service request fallback keeps the same local reply when AI is unavailable"
   );
   const normalizedInterviewSummary = normalizeInterviewSummary({
     summary: "Conversation summary",
@@ -455,6 +468,16 @@ ${appCode}
       { role: "persona", content: "Only with clearer proof." }
     ]
   };
+  const requestedInterviewSummary = await interviewService.requestInterviewSummary(
+    currentInterview,
+    persona,
+    normalizedFeedback[0],
+    blank,
+    currentInterview.messages
+  );
+  const fallbackInterviewSummary = buildLocalInterviewSummary(currentInterview, persona, normalizedFeedback[0], blank);
+  assert.strictEqual(requestedInterviewSummary.summary, fallbackInterviewSummary.summary, "interview summary request fallback keeps the same summary when AI is unavailable");
+  assert.strictEqual(requestedInterviewSummary.recommendedNextEdit, fallbackInterviewSummary.recommendedNextEdit, "interview summary request fallback keeps the same recommendation when AI is unavailable");
   const interviewView = interviewPage.renderInterviewPage(normalizedFeedback[0], persona, blank, currentInterview.messages);
   assert.strictEqual(interviewView.headerHtml.includes(t("interview.followUp")), true, "interview page rendering preserves the follow-up header");
   assert.strictEqual(interviewView.messageListHtml.includes("message user"), true, "interview page rendering preserves user messages");
