@@ -106,6 +106,7 @@ async function exerciseAppCharacterization() {
   const storage = new Map();
   const context = {
     console,
+    AbortController,
     navigator: { language: "ko-KR" },
     localStorage: {
       getItem: (key) => (storage.has(key) ? storage.get(key) : null),
@@ -138,6 +139,7 @@ async function exerciseAppCharacterization() {
   context.window.document = context.document;
   context.window.navigator = context.navigator;
   context.window.fetch = context.fetch;
+  context.window.AbortController = AbortController;
 
   vm.createContext(context);
   const testScript = `
@@ -350,6 +352,19 @@ ${appCode}
   );
   assert.strictEqual(normalizedRecommendationIds.includes("PP-001"), true, "AI persona recommendations keep valid unique IDs");
   assert.strictEqual(normalizedRecommendationIds.includes("PP-002"), true, "AI persona recommendations backfill missing slots from fallback IDs");
+  const requestedRecommendation = await personaRecommendationService.requestPersonaRecommendations(recommendationProject, 0);
+  const expectedRequestedRecommendationIds = normalizeRecommendedPersonaIds(
+    null,
+    getLocalRecommendedPersonaIds(recommendationProject, 0),
+    recommendationProject,
+    0
+  );
+  assert.deepStrictEqual(
+    requestedRecommendation.ids,
+    expectedRequestedRecommendationIds,
+    "persona recommendation service request fallback keeps the same normalized fallback recommendation contract when AI is unavailable"
+  );
+  assert.strictEqual(requestedRecommendation.aiResult, null, "persona recommendation service request keeps a null AI result when the local API is unavailable");
   const personaCardHtml = renderPersonaCard(getPersonaById("PP-020", blank), "recommended");
   assert.strictEqual(personaCardHtml.includes("persona-card"), true, "persona card rendering keeps the persona card class");
   assert.strictEqual(personaCardHtml.includes('data-action="toggle"'), true, "persona card rendering keeps the toggle action button");

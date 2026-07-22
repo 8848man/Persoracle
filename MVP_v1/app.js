@@ -82,8 +82,13 @@ const personaRecommendationService = window.createPersoraclePersonaRecommendatio
   touchProject: (project) => {
     projectStore.touchProject(project);
   },
-  diversifyPersonaIds,
-  recommendForProject
+  currentLang,
+  requestAi: apiClient.requestAi,
+  getProjectAiPayload,
+  getPersonaAiPayload,
+  getPersonaById,
+  hashString,
+  estimateProjectCompleteness
 });
 const feedbackService = window.createPersoracleFeedbackService({
   t,
@@ -1059,18 +1064,10 @@ function refreshRecommendations(project, selectIfEmpty) {
 }
 
 async function refreshRecommendationsWithAi(project, selectIfEmpty) {
-  const rotation = Number(project.recommendationRefreshCount) || 0;
-  const fallbackIds = getLocalRecommendedPersonaIds(project, rotation);
-  const aiResult = await requestLocalAi("persona-recommend", {
-    lang: currentLang(),
-    count: 5,
-    rotation,
-    project: getProjectAiPayload(project),
-    personas: getLibrary().map((persona) => getPersonaAiPayload(persona, project))
-  });
-  const ids = normalizeRecommendedPersonaIds(aiResult, fallbackIds, project, rotation);
+  const recommendation = await personaRecommendationService.requestPersonaRecommendations(project);
+  const ids = recommendation.ids;
   applyRecommendedPersonaIds(project, ids, selectIfEmpty);
-  applyRecommendedPersonaDetails(project, ids, aiResult);
+  applyRecommendedPersonaDetails(project, ids, recommendation.aiResult);
 }
 
 function getLocalRecommendedPersonaIds(project, rotation = Number(project.recommendationRefreshCount) || 0) {
@@ -1283,100 +1280,6 @@ function buildPersonaInstanceGeneralDetail(persona, project) {
     return `${subjectName} ${view.context || view.name} 맥락에서 ${projectLabel}을 실제 업무나 생활 흐름에 적용해보려는 사용자입니다. ${compactLine(view.pain || view.summary)} 문제가 줄어드는지 구체적인 사례로 확인하려 합니다.`;
   }
   return `${displayName} is ${view.context || view.name} trying to place ${projectLabel} into a real work or life routine, looking for concrete proof that it reduces ${compactLine(view.pain || view.summary)}.`;
-}
-
-function diversifyPersonaIds(candidateIds, fallbackIds, project, rotation = 0) {
-  const validIds = new Set(getLibrary(project).map((persona) => persona.id));
-  const orderedIds = [...candidateIds, ...fallbackIds]
-    .map((id) => String(id || "").trim())
-    .filter((id, index, list) => validIds.has(id) && list.indexOf(id) === index);
-  const scored = orderedIds.map((id, index) => {
-    const persona = getPersonaById(id, project);
-    return {
-      persona,
-      score: 100 - index * 3 + (hashString(`${project.id}|${rotation}|${id}|normalize`) % 7)
-    };
-  }).filter((item) => item.persona);
-  return selectDiversePersonas(scored, 5, rotation).map((persona) => persona.id);
-}
-
-function recommendForProject(project, rotation = 0) {
-  const text = [
-    project.name,
-    project.audience,
-    project.problem,
-    project.solution,
-    project.pricing,
-    project.alternative,
-    project.narrative,
-    project.summary && project.summary.oneLine,
-    project.summary && project.summary.solution
-  ].join(" ").toLowerCase();
-  const completed = estimateProjectCompleteness(project);
-  const scored = getLibrary(project)
-    .map((persona, index) => {
-      let score = 0;
-      (persona.tags || []).forEach((tag) => {
-        if (text.includes(tag)) score += 14;
-      });
-      if (text.includes("ai") && ["PP-001", "PP-004", "PP-023", "PP-037", "PP-047"].includes(persona.id)) score += 9;
-      if (text.includes("landing") && ["PP-003", "PP-005", "PP-009", "PP-038"].includes(persona.id)) score += 9;
-      if ((text.includes("local") || text.includes("공간") || text.includes("대여") || text.includes("대관")) && ["PP-007", "PP-029", "PP-030", "PP-031", "PP-033", "PP-049"].includes(persona.id)) score += 9;
-      if (text.includes("privacy") && ["PP-020", "PP-021", "PP-032", "PP-038"].includes(persona.id)) score += 9;
-      if ((text.includes("space") || text.includes("venue") || text.includes("rental") || text.includes("booking") || text.includes("연습실") || text.includes("합주실")) && ["PP-007", "PP-020", "PP-024", "PP-029", "PP-030", "PP-031", "PP-033", "PP-036", "PP-038", "PP-049"].includes(persona.id)) score += 12;
-      score += completed / 10;
-      score += (hashString(`${project.id}-${persona.id}`) % 7) - index / 100;
-      score += (hashString(`${project.id}-${rotation}-${persona.id}`) % 13) - 6;
-      return { persona, score };
-    });
-  return selectDiversePersonas(scored, 5, rotation);
-}
-
-function selectDiversePersonas(scored, count, rotation = 0) {
-  const pool = [...scored].sort((a, b) => b.score - a.score);
-  const selected = [];
-  while (selected.length < count && pool.length) {
-    let bestIndex = 0;
-    let bestValue = -Infinity;
-    pool.forEach((item, index) => {
-      const category = getPersonaCategory(item.persona);
-      const categoryCount = selected.filter((persona) => getPersonaCategory(persona) === category).length;
-      const riskCount = selected.filter((persona) => persona.risk === item.persona.risk).length;
-      const adoptionCount = selected.filter((persona) => persona.adoption === item.persona.adoption).length;
-      const priceCount = selected.filter((persona) => persona.price === item.persona.price).length;
-      const rotationJitter = hashString(`${rotation}|${item.persona.id}|${index}`) % 5;
-      const adjustedScore = item.score - categoryCount * 18 - riskCount * 4 - adoptionCount * 3 - priceCount * 2 + rotationJitter;
-      if (adjustedScore > bestValue) {
-        bestValue = adjustedScore;
-        bestIndex = index;
-      }
-    });
-    const [picked] = pool.splice(bestIndex, 1);
-    selected.push(picked.persona);
-  }
-  return selected;
-}
-
-function getPersonaCategory(persona) {
-  const text = [
-    persona.name,
-    persona.context,
-    persona.summary,
-    persona.goal,
-    persona.pain,
-    ...(persona.tags || [])
-  ].join(" ").toLowerCase();
-  const has = (...keywords) => keywords.some((keyword) => text.includes(keyword));
-  if (has("devops", "developer", "api", "technical", "infra", "data", "ml")) return "technical";
-  if (has("legal", "privacy", "compliance", "procurement", "government", "security")) return "governance";
-  if (has("growth", "marketing", "sales", "conversion", "ecommerce", "ads")) return "growth-sales";
-  if (has("product", "research", "ux", "accessibility", "evidence", "roadmap")) return "product-research";
-  if (has("smb", "local", "restaurant", "retail", "salon", "real estate", "fitness", "hospitality")) return "local-operator";
-  if (has("creator", "content", "community", "game", "streaming")) return "creator-community";
-  if (has("student", "education", "teacher", "learner", "career", "teen", "senior", "consumer", "family", "travel")) return "consumer-life";
-  if (has("operations", "warehouse", "support", "hr", "finance", "executive", "consulting")) return "business-ops";
-  if (has("investor", "mentor", "startup", "founder", "indie")) return "startup-strategy";
-  return "general";
 }
 
 function togglePersona(id) {

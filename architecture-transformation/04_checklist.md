@@ -273,6 +273,16 @@ After every completed loop, the agent MUST append a new record to this section a
 - [x] Phase Report checklist completed.
 - [x] Next Phase checklist completed with `Phase 8: Persona Detail Service Boundary` selected next.
 
+### Loop Record: 2026-07-22 / `Phase 8: Persona Recommendation Heuristic Boundary`
+
+- [x] Planning checklist completed for `Phase 8: Frontend API Client and Service Boundary`, scoped to persona recommendation scoring, diversity normalization, and `persona-recommend` request ownership only.
+- [x] Implementation checklist completed without feature, UX, API response, prompt, CSS class, DOM structure, or localStorage changes.
+- [x] Validation checklist completed with `node MVP_v1\tests\characterization.test.js`, `node --check MVP_v1\app.js`, `node --check MVP_v1\server.js`, `node --check MVP_v1\src\features\personas\services\persona-recommendation-service.js`, `node --check MVP_v1\tests\characterization.test.js`, full `MVP_v1/**/*.js` syntax checks, `git diff --check`, plus a persona-recommendation equivalence probe confirming the service request path preserves the prior normalized fallback contract when the local AI API is unavailable.
+- [x] Architecture Review checklist completed with persona recommendation scoring, diversity balancing, and `persona-recommend` request orchestration moved from `MVP_v1/app.js` into `MVP_v1/src\features\personas\services\persona-recommendation-service.js`, while `app.js` retained selection application and persona-detail enrichment orchestration only.
+- [x] Commit Readiness checklist completed and ready to commit as `refactor: extract persona recommendation heuristics`.
+- [x] Phase Report checklist completed.
+- [x] Next Phase checklist completed with `Phase 8: Persona Detail Service Boundary` selected next.
+
 ## 1. Planning Checklist
 
 - [ ] Read `architecture-transformation/00_master_plan.md`.
