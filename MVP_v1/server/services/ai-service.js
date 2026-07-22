@@ -19,59 +19,44 @@ function createAiService({ aiProvider }) {
 }
 
 async function generateProjectSync(body, aiProvider) {
-  const narrative = String(body && body.narrative ? body.narrative : "").trim();
-  if (!narrative) {
-    const error = new Error("Narrative is required.");
-    error.statusCode = 400;
-    error.code = "missing_narrative";
-    error.safeMessage = "Narrative is required.";
-    throw error;
-  }
-  const lang = body.lang === "ko" ? "Korean" : "English";
   const prompt = [
     "You are the Persoracle project brief sync filter.",
-    `Return concise ${lang} JSON only.`,
+    `Return concise ${body.lang} JSON only.`,
     "Extract only facts present in the narrative. If a field is unknown, return an empty string.",
     'Required JSON keys: "audience", "problem", "solution", "pricing", "alternative".',
     "",
     "Narrative:",
-    narrative
+    body.narrative
   ].join("\n");
   return aiProvider.callJson(prompt, 900, PROJECT_SYNC_SCHEMA);
 }
 
 async function generateProjectSummary(body, aiProvider) {
-  const project = body && body.project ? body.project : {};
-  const lang = body.lang === "ko" ? "Korean" : "English";
   const prompt = [
     "You are the Persoracle Project Summary generator.",
-    `Return ${lang} JSON only. Do not invent facts beyond the project brief.`,
+    `Return ${body.lang} JSON only. Do not invent facts beyond the project brief.`,
     "Unknowns must be framed as validation questions, not answers.",
     'Required JSON keys: "oneLine", "audience", "problem", "solution", "pricing", "alternative", "valueProof", "unknowns".',
     '"unknowns" must be an array of exactly 3 short questions.',
     "",
     "Project brief JSON:",
     JSON.stringify({
-      name: project.name || "",
-      audience: project.audience || "",
-      problem: project.problem || "",
-      solution: project.solution || "",
-      pricing: project.pricing || "",
-      alternative: project.alternative || ""
+      name: body.project.name || "",
+      audience: body.project.audience || "",
+      problem: body.project.problem || "",
+      solution: body.project.solution || "",
+      pricing: body.project.pricing || "",
+      alternative: body.project.alternative || ""
     })
   ].join("\n");
   return aiProvider.callJson(prompt, 1400, PROJECT_SUMMARY_SCHEMA);
 }
 
 async function generatePersonaRecommendation(body, aiProvider) {
-  const project = body && body.project ? body.project : {};
-  const personas = Array.isArray(body && body.personas) ? body.personas : [];
-  const count = clampNumber(Number(body && body.count) || 5, 3, 5);
-  const lang = body.lang === "ko" ? "Korean" : "English";
   const prompt = [
     "You are the Persoracle Persona recommender.",
-    `Return ${lang} JSON only.`,
-    `Choose ${count} Persona IDs from the provided candidates. Use only candidate IDs.`,
+    `Return ${body.lang} JSON only.`,
+    `Choose ${body.count} Persona IDs from the provided candidates. Use only candidate IDs.`,
     "Choose a decision-diverse panel across at least 3 Persona types when possible. Avoid returning only similar startup/product Personas unless the project truly requires it.",
     "A strong panel may include end users, buyers, operators, creators, technical reviewers, legal/privacy reviewers, or skeptical mainstream users depending on fit.",
     "Base the selection on project fit, distinct objections, buying triggers, goals, pains, context, and tags.",
@@ -88,21 +73,18 @@ async function generatePersonaRecommendation(body, aiProvider) {
     '"detailedInfoSuggestions" must be an array of objects with "personaId" and "detailedInfo".',
     "",
     "Project JSON:",
-    JSON.stringify(project),
+    JSON.stringify(body.project),
     "",
     "Candidate Personas JSON:",
-    JSON.stringify(personas.map(compactPersonaForPrompt))
+    JSON.stringify(body.personas.map(compactPersonaForPrompt))
   ].join("\n");
   return aiProvider.callJson(prompt, 1800, PERSONA_RECOMMENDATION_SCHEMA);
 }
 
 async function generatePersonaValidation(body, aiProvider) {
-  const project = body && body.project ? body.project : {};
-  const personas = Array.isArray(body && body.personas) ? body.personas : [];
-  const lang = body.lang === "ko" ? "Korean" : "English";
   const prompt = [
     "You are the Persoracle Persona Validation engine.",
-    `Return ${lang} JSON only.`,
+    `Return ${body.lang} JSON only.`,
     "Generate one validation feedback object per selected Persona, preserving the input order.",
     "If a Persona includes displayName, use that as the human name in user-facing strings. Treat baseName as the reusable archetype, not as the spoken name.",
     "Use Persona goals, pains, context, tags, and project facts. Do not stereotype from age or gender.",
@@ -116,23 +98,18 @@ async function generatePersonaValidation(body, aiProvider) {
     '"urgency" and "confidence" must be one of: low, medium, high.',
     "",
     "Project JSON:",
-    JSON.stringify(project),
+    JSON.stringify(body.project),
     "",
     "Selected Personas JSON:",
-    JSON.stringify(personas.map(compactPersonaForPrompt))
+    JSON.stringify(body.personas.map(compactPersonaForPrompt))
   ].join("\n");
   return aiProvider.callJson(prompt, 3200, PERSONA_VALIDATION_SCHEMA);
 }
 
 async function generatePersonaInterview(body, aiProvider) {
-  const project = body && body.project ? body.project : {};
-  const persona = body && body.persona ? body.persona : {};
-  const feedback = body && body.feedback ? body.feedback : {};
-  const messages = Array.isArray(body && body.messages) ? body.messages.slice(-8) : [];
-  const lang = body.lang === "ko" ? "Korean" : "English";
   const prompt = [
     "You are answering as the selected Persoracle Persona in a follow-up interview.",
-    `Return ${lang} JSON only.`,
+    `Return ${body.lang} JSON only.`,
     "Stay consistent with the Persona's goal, pain, context, and validation feedback.",
     "If the Persona includes displayName, answer using that human name. Treat baseName as the reusable archetype, not as the spoken name.",
     "If the Persona has user-provided detailedInfo, answer through that concrete situation when it is relevant.",
@@ -142,29 +119,24 @@ async function generatePersonaInterview(body, aiProvider) {
     'Required JSON key: "reply".',
     "",
     "Project JSON:",
-    JSON.stringify(project),
+    JSON.stringify(body.project),
     "",
     "Persona JSON:",
-    JSON.stringify(compactPersonaForPrompt(persona)),
+    JSON.stringify(compactPersonaForPrompt(body.persona)),
     "",
     "Validation Feedback JSON:",
-    JSON.stringify(feedback),
+    JSON.stringify(body.feedback),
     "",
     "Recent Messages JSON:",
-    JSON.stringify(messages)
+    JSON.stringify(body.messages)
   ].join("\n");
   return aiProvider.callJson(prompt, 1200, PERSONA_INTERVIEW_SCHEMA);
 }
 
 async function generateInterviewSummary(body, aiProvider) {
-  const project = body && body.project ? body.project : {};
-  const persona = body && body.persona ? body.persona : {};
-  const feedback = body && body.feedback ? body.feedback : {};
-  const messages = Array.isArray(body && body.messages) ? body.messages : [];
-  const lang = body.lang === "ko" ? "Korean" : "English";
   const prompt = [
     "You are the Persoracle Interview Summary and Insight extractor.",
-    `Return ${lang} JSON only.`,
+    `Return ${body.lang} JSON only.`,
     "Summarize only the interview content and known project/persona facts.",
     "If the Persona includes displayName, use that human name in summary and insightClaim.",
     "If user-provided detailedInfo shaped the interview, preserve that connection in the summary and recommended action.",
@@ -174,16 +146,16 @@ async function generateInterviewSummary(body, aiProvider) {
     '"impact" and "confidence" must be one of: low, medium, high.',
     "",
     "Project JSON:",
-    JSON.stringify(project),
+    JSON.stringify(body.project),
     "",
     "Persona JSON:",
-    JSON.stringify(compactPersonaForPrompt(persona)),
+    JSON.stringify(compactPersonaForPrompt(body.persona)),
     "",
     "Validation Feedback JSON:",
-    JSON.stringify(feedback),
+    JSON.stringify(body.feedback),
     "",
     "Interview Messages JSON:",
-    JSON.stringify(messages)
+    JSON.stringify(body.messages)
   ].join("\n");
   return aiProvider.callJson(prompt, 1600, INTERVIEW_SUMMARY_SCHEMA);
 }
@@ -209,11 +181,6 @@ function compactPersonaForPrompt(persona) {
     tags: Array.isArray(persona.tags) ? persona.tags.slice(0, 12) : [],
     detailedInfo: persona.projectPatch || persona.detailedInfo || ""
   };
-}
-
-function clampNumber(value, min, max) {
-  if (!Number.isFinite(value)) return min;
-  return Math.max(min, Math.min(max, value));
 }
 
 module.exports = {

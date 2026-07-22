@@ -8,6 +8,7 @@ const { createAiService } = require("./server/services/ai-service");
 const { isAllowedOrigin, setCorsHeaders } = require("./server/middleware/cors");
 const { createReadJsonBody, endNoContent, logLocalApiError, sendJson } = require("./server/utils/http");
 const { createStaticServer } = require("./server/utils/static-server");
+const { createAiValidation } = require("./server/validation/ai-validation");
 
 const config = createRuntimeConfig(__dirname);
 const readJsonBody = createReadJsonBody(config.maxBodyBytes);
@@ -16,7 +17,8 @@ const aiProvider = createGeminiProvider({
   model: config.model
 });
 const aiService = createAiService({ aiProvider });
-const aiController = createAiController({ aiService, readJsonBody, sendJson });
+const aiValidation = createAiValidation();
+const aiController = createAiController({ aiService, aiValidation, readJsonBody, sendJson });
 const healthController = createHealthController({ config, aiProvider, sendJson });
 const routeApi = createApiRouter({ healthController, aiController, sendJson });
 const serveStatic = createStaticServer({
