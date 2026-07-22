@@ -1,0 +1,1782 @@
+﻿const {
+  STORAGE_KEY,
+  ASSET_BASE,
+  PRESET_PERSONAS,
+  PERSONA_INSTANCE_NAME_POOLS,
+  SUPPORTED_LANGS,
+  EXAMPLE_BRIEFS
+} = window.PersoracleSharedConstants;
+
+const {
+  PERSONA_TRANSLATIONS,
+  I18N
+} = window.PersoracleSharedI18n;
+
+const els = {};
+const STEP_ORDER = ["define", "personas", "results", "interview"];
+let activeLanguage = detectInitialLang();
+const store = window.createPersoracleAppStore({
+  storage: localStorage,
+  storageKey: STORAGE_KEY,
+  supportedLangs: SUPPORTED_LANGS,
+  t,
+  getActiveLanguage: () => activeLanguage,
+  setActiveLanguage: (lang) => {
+    activeLanguage = lang;
+  },
+  buildProjectSummary,
+  getLocalRecommendedPersonaIds,
+  ensurePersonaInstances
+});
+const uiStore = window.createPersoracleUiStore({
+  supportedLangs: SUPPORTED_LANGS,
+  stepOrder: STEP_ORDER,
+  defaultView: "landing",
+  defaultStep: "define",
+  getActiveLanguage: () => activeLanguage,
+  setActiveLanguage: (lang) => {
+    activeLanguage = lang;
+  }
+});
+const apiClient = window.createPersoracleApiClient({
+  fetch: window.fetch.bind(window),
+  location: window.location,
+  setTimeout: window.setTimeout.bind(window),
+  clearTimeout: window.clearTimeout.bind(window)
+});
+const overlayUi = window.createPersoracleOverlayUi({
+  window,
+  document,
+  escapeHTML,
+  getToastElement: () => els.toast,
+  getDialogs: () => [els.personaDialog, els.libraryDialog, els.customDialog, els.interviewDialog]
+});
+const projectStore = window.createPersoracleProjectStore({
+  createProject: store.createProject
+});
+const projectCardComponent = window.createPersoracleProjectCardComponent({
+  t,
+  escapeHTML,
+  compactLine,
+  getSummaryView,
+  getLatestRun,
+  averageSignal,
+  estimateProjectCompleteness
+});
+const projectWorkspacePage = window.createPersoracleProjectWorkspacePage({
+  t,
+  renderProjectCard,
+  getProjectSignal
+});
+const projectBriefService = window.createPersoracleProjectBriefService({
+  t,
+  currentLang,
+  exampleBriefs: EXAMPLE_BRIEFS,
+  isDefaultProjectName,
+  compactLine,
+  requestAi: apiClient.requestAi
+});
+const personaState = window.createPersoraclePersonaState({
+  currentLang,
+  hashString,
+  getPersonaById,
+  personaTranslations: PERSONA_TRANSLATIONS,
+  personaInstanceNamePools: PERSONA_INSTANCE_NAME_POOLS
+});
+const personaRecommendationService = window.createPersoraclePersonaRecommendationService({
+  getLibrary,
+  ensurePersonaInstances,
+  touchProject: (project) => {
+    projectStore.touchProject(project);
+  },
+  currentLang,
+  requestAi: apiClient.requestAi,
+  getProjectAiPayload,
+  getPersonaAiPayload,
+  getPersonaById,
+  hashString,
+  estimateProjectCompleteness
+});
+const personaDetailService = window.createPersoraclePersonaDetailService({
+  getLibrary,
+  getPersonaById,
+  buildPersonaInstanceSpaceRentalDetail,
+  buildPersonaInstanceGeneralDetail
+});
+const feedbackService = window.createPersoracleFeedbackService({
+  t,
+  currentLang,
+  requestAi: apiClient.requestAi,
+  clamp,
+  hashString,
+  compactLine,
+  estimateProjectCompleteness,
+  getProjectAiPayload,
+  getPersonaAiPayload,
+  getSummaryView,
+  getPersonaInstance,
+  getPersonaById,
+  getPersonaDisplayName,
+  getPersonaLocalizedView,
+  getPersonaLocalizedField,
+  getActiveProject
+});
+const resultInsightService = window.createPersoracleResultInsightService({
+  t,
+  clamp,
+  getPersonaById,
+  getPersonaDisplayName,
+  buildImprovement
+});
+const resultsPage = window.createPersoracleResultsPage({
+  t,
+  escapeHTML,
+  formatEnum,
+  formatDate,
+  getLatestRun,
+  averageSignal,
+  getInsightView,
+  getPersonaById,
+  renderValidationCard
+});
+const progressPanelComponent = window.createPersoracleProgressPanelComponent();
+const personaCardComponent = window.createPersoraclePersonaCardComponent({
+  t,
+  escapeHTML,
+  renderAvatar,
+  formatEnum,
+  getPersonaDisplayName,
+  getPersonaLocalizedView
+});
+const personaDetailModalComponent = window.createPersoraclePersonaDetailModalComponent({
+  t,
+  escapeHTML,
+  renderAvatar,
+  getPersonaDisplayName,
+  getPersonaLocalizedView
+});
+const personasPage = window.createPersoraclePersonasPage({
+  t,
+  escapeHTML,
+  getPersonaById,
+  getPersonaDisplayName,
+  renderPersonaCard
+});
+const feedbackCardComponent = window.createPersoracleFeedbackCardComponent({
+  t,
+  escapeHTML,
+  renderAvatar,
+  formatIntent,
+  formatEnum,
+  getFeedbackView,
+  getPersonaDisplayName
+});
+const interviewService = window.createPersoracleInterviewService({
+  t,
+  currentLang,
+  requestAi: apiClient.requestAi,
+  getProjectAiPayload,
+  getPersonaAiPayload,
+  getFeedbackAiPayload,
+  compactLine,
+  getSummaryView,
+  getPersonaDisplayName,
+  getPersonaLocalizedView,
+  getFeedbackView,
+  normalizeEnum
+});
+const interviewPage = window.createPersoracleInterviewPage({
+  t,
+  escapeHTML,
+  getFeedbackView,
+  getPersonaDisplayName
+});
+const summaryCardComponent = window.createPersoracleSummaryCardComponent({
+  t,
+  escapeHTML,
+  getSummaryView,
+  getEmptySummaryPreview
+});
+const summaryPage = window.createPersoracleSummaryPage({
+  renderSummaryCard: summaryCardComponent.renderSummaryCard
+});
+const summaryService = window.createPersoracleSummaryService({
+  t,
+  currentLang,
+  isDefaultProjectName,
+  compactLine,
+  requestAi: apiClient.requestAi
+});
+let state = store.loadState();
+let personaLibraryReady = false;
+let currentInterview = null;
+let summaryGenerationActive = false;
+let signalAnimation = {
+  enabled: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  frame: null,
+  particles: []
+};
+
+function start() {
+  window.PersoracleBootstrap({
+    cacheElements,
+    bindEvents,
+    render,
+    hydratePersonaLibrary,
+    setupCanvas
+  });
+}
+
+function cacheElements() {
+  [
+    "brandHome", "goWorkspace", "languageToggle", "motionToggle", "exportData", "resetData", "enterWorkspace", "landingNewProject",
+    "landingView", "workspaceView", "projectView", "signalCanvas", "heroSignal", "heroProjects", "heroInsights",
+    "newProject", "projectList", "activeProjectName", "workspaceSelected", "workspaceSignal", "backWorkspace",
+    "projectShellTitle", "projectSignal", "projectSelected", "projectInsightCount", "briefForm", "projectName",
+    "projectAudience", "projectProblem", "projectSolution", "projectPricing", "projectAlternative", "summarizeProject",
+    "structuredMode", "narrativeMode", "inputModeCopy", "narrativeBrief", "projectNarrative", "syncTitle", "syncCopy",
+    "syncNarrative", "syncStatus", "fillExampleBrief", "summaryCard", "goPersonaStep", "recommendPersonas", "browsePersonaLibrary", "openCustomPersona", "selectionStrip",
+    "recommendedPersonaGrid", "goValidationStep", "runValidation", "progressStage", "progressValue", "progressBar",
+    "resultGrid", "goInterviewStep", "metricStack", "insightList", "clearInsights", "memoInput", "saveMemo", "memoList",
+    "toast", "personaDialog", "personaDialogContent", "libraryDialog", "librarySearch", "libraryGrid", "customDialog",
+    "customPersonaForm", "customName", "customAge", "customGender", "customOccupation", "customGoal", "customPain",
+    "saveCustomPersona", "interviewDialog", "interviewHeader", "messageList", "interviewInput", "sendInterview",
+    "closeInterview"
+  ].forEach((id) => {
+    els[id] = document.getElementById(id);
+  });
+}
+
+function bindEvents() {
+  els.brandHome.addEventListener("click", () => showView("landing"));
+  els.goWorkspace.addEventListener("click", () => showView("workspace"));
+  els.languageToggle.addEventListener("click", toggleLanguage);
+  els.enterWorkspace.addEventListener("click", () => showView("workspace"));
+  els.backWorkspace.addEventListener("click", () => showView("workspace"));
+  els.landingNewProject.addEventListener("click", createAndOpenProject);
+  els.newProject.addEventListener("click", createAndOpenProject);
+  if (els.motionToggle) els.motionToggle.addEventListener("click", toggleMotion);
+  if (els.exportData) els.exportData.addEventListener("click", exportState);
+  if (els.resetData) els.resetData.addEventListener("click", resetState);
+  els.structuredMode.addEventListener("click", () => setInputMode("structured"));
+  els.narrativeMode.addEventListener("click", () => setInputMode("narrative"));
+  els.syncNarrative.addEventListener("click", () => syncNarrativeIntoFields(true));
+  els.fillExampleBrief.addEventListener("click", () => fillExampleBrief(true));
+  els.projectNarrative.addEventListener("input", () => {
+    const project = getActiveProject();
+    project.narrative = els.projectNarrative.value;
+    projectStore.touchProject(project);
+    saveState();
+    renderInputMode();
+  });
+
+  document.querySelectorAll(".step-button").forEach((button) => {
+    button.addEventListener("click", () => setStep(button.dataset.step));
+  });
+
+  document.querySelectorAll("[data-go-step]").forEach((button) => {
+    button.addEventListener("click", () => setStep(button.dataset.goStep));
+  });
+
+  els.goPersonaStep.addEventListener("click", () => {
+    const project = getActiveProject();
+    ensureRecommendations(project, true);
+    saveState();
+    setStep("personas");
+    render();
+  });
+
+  els.goValidationStep.addEventListener("click", () => setStep("results"));
+  els.goInterviewStep.addEventListener("click", () => setStep("interview"));
+
+  els.briefForm.addEventListener("input", (event) => {
+    const project = getActiveProject();
+    const map = {
+      projectName: "name",
+      projectAudience: "audience",
+      projectProblem: "problem",
+      projectSolution: "solution",
+      projectPricing: "pricing",
+      projectAlternative: "alternative"
+    };
+    const field = map[event.target.id];
+    if (!field) return;
+    project[field] = event.target.value;
+    projectStore.touchProject(project);
+    saveState();
+    renderProjectChrome();
+    renderWorkspace();
+    renderInputMode();
+    if (!project.summary) renderSummary();
+  });
+
+  els.projectList.addEventListener("click", (event) => {
+    const card = event.target.closest("[data-open-project]");
+    if (!card) return;
+    projectStore.openProject(state, card.dataset.openProject);
+    saveState();
+    render();
+  });
+
+  els.summarizeProject.addEventListener("click", runSummaryGeneration);
+  els.summaryCard.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-generate-summary]");
+    if (!button) return;
+    runSummaryGeneration();
+  });
+  els.recommendPersonas.addEventListener("click", async () => {
+    const project = getActiveProject();
+    project.recommendationRefreshCount = (Number(project.recommendationRefreshCount) || 0) + 1;
+    setButtonBusy(els.recommendPersonas, true);
+    showRecommendedPersonaLoading();
+    await refreshRecommendationsWithAi(project, true);
+    setButtonBusy(els.recommendPersonas, false);
+    saveState();
+    renderPersonas();
+    renderProjectChrome();
+    showToast(t("toast.recommendation"));
+  });
+  els.browsePersonaLibrary.addEventListener("click", () => {
+    renderLibraryGrid();
+    showDialog(els.libraryDialog);
+    els.librarySearch.focus();
+  });
+  els.librarySearch.addEventListener("input", renderLibraryGrid);
+  els.openCustomPersona.addEventListener("click", () => showDialog(els.customDialog));
+
+  els.selectionStrip.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-remove-persona]");
+    if (!button) return;
+    togglePersona(button.dataset.removePersona);
+  });
+
+  els.recommendedPersonaGrid.addEventListener("click", handlePersonaGridClick);
+  els.libraryGrid.addEventListener("click", handlePersonaGridClick);
+  els.runValidation.addEventListener("click", runValidation);
+  els.resultGrid.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-interview-persona]");
+    if (!button) return;
+    openInterview(button.dataset.interviewPersona);
+  });
+
+  els.clearInsights.addEventListener("click", () => {
+    const project = getActiveProject();
+    project.insights = [];
+    saveState();
+    renderInsightsAndMemos();
+    renderProjectChrome();
+    showToast(t("toast.insightsCleared"));
+  });
+
+  els.saveMemo.addEventListener("click", saveMemo);
+
+  els.customPersonaForm.addEventListener("submit", (event) => {
+    if (event.submitter && event.submitter.id !== "saveCustomPersona") return;
+    event.preventDefault();
+    createCustomPersona();
+  });
+
+  els.sendInterview.addEventListener("click", sendInterviewMessage);
+  els.interviewInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      sendInterviewMessage();
+    }
+  });
+  els.closeInterview.addEventListener("click", closeInterviewWithSummary);
+}
+
+function handlePersonaGridClick(event) {
+  const button = event.target.closest("[data-action][data-persona-id]");
+  if (!button) return;
+  const { action, personaId } = button.dataset;
+  if (action === "toggle") togglePersona(personaId);
+  if (action === "detail") openPersonaDetail(personaId);
+}
+
+function detectInitialLang() {
+  const browserLang = (navigator.language || "").toLowerCase();
+  return browserLang.startsWith("ko") ? "ko" : "en";
+}
+
+function currentLang() {
+  return uiStore.currentLang();
+}
+
+function t(key, params = {}) {
+  const lang = currentLang();
+  const template = (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
+  return Object.entries(params).reduce((text, [param, value]) => {
+    return text.replaceAll(`{${param}}`, String(value));
+  }, template);
+}
+
+function toggleLanguage() {
+  uiStore.toggleLanguage(state);
+  saveState();
+  render();
+  showToast(t("toast.language"));
+}
+
+function applyStaticTranslations() {
+  document.documentElement.lang = currentLang();
+  document.title = t("app.title");
+  setText("#goWorkspace", "nav.workspace");
+  setText("#languageToggle", "nav.languageToggle");
+  setText("#exportData", "nav.export");
+  setText("#resetData", "nav.reset");
+  setText("#landingView .eyebrow", "landing.eyebrow");
+  setText("#heroTitle", "landing.title");
+  setText("#landingView .hero-copy p:not(.eyebrow)", "landing.copy");
+  setText("#enterWorkspace", "landing.enter");
+  setText("#landingNewProject", "landing.newProject");
+  setText(".signal-console div:nth-child(1) span", "metric.avgSignal");
+  setText(".signal-console div:nth-child(2) span", "metric.projects");
+  setText(".signal-console div:nth-child(3) span", "metric.insights");
+  setText("#workspaceView .page-header .eyebrow", "workspace.eyebrow");
+  setText("#workspaceTitle", "workspace.title");
+  setText("#newProject", "workspace.newProject");
+  setText(".workspace-summary .summary-metric:nth-child(1) span", "metric.activeProject");
+  setText(".workspace-summary .summary-metric:nth-child(2) span", "metric.selectedPersonas");
+  setText(".workspace-summary .summary-metric:nth-child(3) span", "metric.latestSignal");
+  setText(".storage-note strong", "workspace.browserLocal");
+  setText(".storage-note span", "workspace.localNote");
+  setText("#backWorkspace", "project.back");
+  setText(".project-nav .eyebrow", "project.active");
+  setText('.step-button[data-step="define"] strong', "step.define");
+  setText('.step-button[data-step="personas"] strong', "step.personas");
+  setText('.step-button[data-step="results"] strong', "step.results");
+  setText('.step-button[data-step="interview"] strong', "step.interview");
+  setText(".project-metrics div:nth-child(1) span", "metric.signal");
+  setText(".project-metrics div:nth-child(2) span", "metric.personas");
+  setText(".project-metrics div:nth-child(3) span", "metric.insights");
+  setText("#defineStep .eyebrow", "step.01");
+  setText("#defineTitle", "define.title");
+  setText("#summarizeProject span:first-child", "define.generate");
+  setText("#structuredMode", "define.modeStructured");
+  setText("#narrativeMode", "define.modeNarrative");
+  setText('label span[for="projectName"], #projectName + span', "define.projectTitle");
+  setText("#briefForm label:nth-child(1) span", "define.projectTitle");
+  setText("#briefForm label:nth-child(2) span", "define.targetAudience");
+  setText("#briefForm label:nth-child(3) span", "define.problem");
+  setText("#briefForm label:nth-child(4) span", "define.solution");
+  setText("#briefForm label:nth-child(5) span", "define.pricing");
+  setText("#briefForm label:nth-child(6) span", "define.alternative");
+  setText("#narrativeBrief label span", "define.narrativeLabel");
+  setText("#narrativeBrief .sync-panel .eyebrow", "sync.eyebrow");
+  setText("#syncTitle", "sync.title");
+  setText("#syncCopy", "sync.copy");
+  setText("#syncNarrative", "sync.button");
+  setText("#fillExampleBrief", "define.fillExample");
+  setText("#goPersonaStep", "define.next");
+  setText("#personaStep .eyebrow", "step.02");
+  setText("#personaTitle", "persona.title");
+  setText("#recommendPersonas", "persona.refresh");
+  setText("#browsePersonaLibrary", "persona.browse");
+  setText("#openCustomPersona", "persona.custom");
+  setText('#personaStep [data-go-step="define"]', "result.back");
+  setText("#goValidationStep", "result.next");
+  setText("#resultStep .eyebrow", "step.03");
+  setText("#validationTitle", "result.title");
+  setText("#runValidation span:first-child", "result.run");
+  setText("#progressStage", "result.waiting");
+  setText('#resultStep [data-go-step="personas"]', "result.back");
+  setText("#goInterviewStep", "result.next");
+  setText("#interviewStep .eyebrow", "step.04");
+  setText("#insightTitle", "interview.title");
+  setText("#clearInsights", "interview.clear");
+  setText("#interviewStep .memo-panel label span", "memo.label");
+  setText("#saveMemo", "memo.save");
+  setText('#interviewStep [data-go-step="results"]', "result.back");
+  setText("#libraryDialog .eyebrow", "library.eyebrow");
+  setText("#libraryDialog h2", "library.title");
+  setText("#customDialog .eyebrow", "custom.eyebrow");
+  setText("#customDialog h2", "custom.title");
+  setText("#customDialog .brief-grid label:nth-child(1) span", "custom.name");
+  setText("#customDialog .brief-grid label:nth-child(2) span", "custom.age");
+  setText("#customDialog .brief-grid label:nth-child(3) span", "custom.gender");
+  setText("#customDialog .brief-grid label:nth-child(4) span", "custom.occupation");
+  setText("#customDialog .brief-grid label:nth-child(5) span", "custom.goal");
+  setText("#customDialog .brief-grid label:nth-child(6) span", "custom.pain");
+  setText('#customDialog .dialog-actions button[value="cancel"]', "custom.cancel");
+  setText("#saveCustomPersona", "custom.create");
+  setText("#sendInterview", "interview.ask");
+  setText("#closeInterview", "interview.close");
+  setAttr("#motionToggle", "title", "nav.motionTitle");
+  setAttr("#motionToggle", "aria-label", "nav.motionTitle");
+  setAttr("#projectList", "aria-label", "workspace.projectList");
+  setAttr(".workspace-summary", "aria-label", "workspace.summary");
+  setAttr("#librarySearch", "placeholder", "library.search");
+  setAttr("#projectName", "placeholder", "example.title");
+  setAttr("#projectAudience", "placeholder", "example.audience");
+  setAttr("#projectProblem", "placeholder", "example.problem");
+  setAttr("#projectSolution", "placeholder", "example.solution");
+  setAttr("#projectPricing", "placeholder", "example.pricing");
+  setAttr("#projectAlternative", "placeholder", "example.alternative");
+  setAttr("#projectNarrative", "placeholder", "define.narrativePlaceholder");
+  setAttr("#memoInput", "placeholder", "memo.placeholder");
+  setAttr("#interviewInput", "placeholder", "interview.placeholder");
+}
+
+function setText(selector, key) {
+  const node = document.querySelector(selector);
+  if (node) node.textContent = t(key);
+}
+
+function setAttr(selector, attr, key) {
+  const node = document.querySelector(selector);
+  if (node) node.setAttribute(attr, t(key));
+}
+
+function loadState() {
+  return store.loadState();
+}
+
+function normalizeState(input) {
+  return store.normalizeState(input);
+}
+
+function normalizeProject(project) {
+  return store.normalizeProject(project);
+}
+
+function saveState() {
+  store.saveState(state);
+}
+
+function createProject(seed = {}) {
+  return projectStore.createProject(seed);
+}
+
+function createAndOpenProject() {
+  projectStore.createAndOpenProject(state);
+  saveState();
+  render();
+  showToast(t("toast.projectCreated"));
+}
+
+function getActiveProject() {
+  return projectStore.getActiveProject(state);
+}
+
+function getLibrary(project = null) {
+  project = project || getActiveProject();
+  return [...PRESET_PERSONAS, ...(project.customPersonas || [])];
+}
+
+function getPersonaById(id, project = null) {
+  return getLibrary(project).find((persona) => persona.id === id) || PRESET_PERSONAS.find((persona) => persona.id === id);
+}
+
+function ensurePersonaInstances(project, personaIds) {
+  return personaState.ensurePersonaInstances(project, personaIds);
+}
+
+function createPersonaInstance(project, persona, index = 0) {
+  const seed = `${project.id}|${persona.id}|${persona.age}|${persona.gender}|${index}`;
+  const lang = currentLang();
+  const isCustom = persona.identityLocked === false;
+  return {
+    id: `PI-${persona.id}-${hashString(seed).toString(36).slice(0, 5).toUpperCase()}`,
+    basePersonaId: persona.id,
+    baseName: persona.name,
+    displayName: isCustom ? String(persona.name || persona.id).trim() : generatePersonaDisplayName(persona, seed, lang),
+    ageBand: persona.age,
+    gender: persona.gender,
+    locale: lang,
+    source: isCustom ? "custom" : "auto",
+    generatedAt: new Date().toISOString()
+  };
+}
+
+function getPersonaInstance(project, personaId) {
+  return personaState.getPersonaInstance(project, personaId);
+}
+
+function getPersonaDisplayName(persona, project = getActiveProject()) {
+  return personaState.getPersonaDisplayName(persona, project);
+}
+
+function getPersonaLocalizedField(persona, field, lang = currentLang()) {
+  return personaState.getPersonaLocalizedField(persona, field, lang);
+}
+
+function getPersonaLocalizedView(persona) {
+  return personaState.getPersonaLocalizedView(persona);
+}
+
+function formatPersonaAge(age) {
+  const value = String(age || "").trim();
+  if (currentLang() !== "ko") return value;
+  if (value.toLowerCase() === "teens") return "10대";
+  const match = value.match(/^(\d+)s$/i);
+  return match ? `${match[1]}대` : value;
+}
+
+function formatPersonaGender(gender) {
+  const value = String(gender || "").trim();
+  if (currentLang() !== "ko") return value;
+  const normalized = value.toLowerCase();
+  if (normalized === "woman") return "여성 표현";
+  if (normalized === "man") return "남성 표현";
+  if (normalized === "nonbinary") return "논바이너리";
+  return value;
+}
+
+function generatePersonaDisplayName(persona, seed, lang) {
+  const pools = PERSONA_INSTANCE_NAME_POOLS[lang] || PERSONA_INSTANCE_NAME_POOLS.en;
+  const genderGroup = getPersonaGenderGroup(persona.gender);
+  const ageBand = getPersonaAgeBandKey(persona.age);
+  const givenNames = (pools[genderGroup] && (pools[genderGroup][ageBand] || pools[genderGroup].fallback)) || pools.neutral.fallback;
+  const givenName = pickBySeed(givenNames, `${seed}|given`);
+  const surname = pickBySeed(pools.surnames, `${seed}|surname`);
+  return lang === "ko" ? `${surname}${givenName}` : `${givenName} ${surname}`;
+}
+
+function getPersonaGenderGroup(gender) {
+  const value = String(gender || "").toLowerCase();
+  if (value.includes("woman") || value.includes("female")) return "woman";
+  if (value.includes("man") || value.includes("male")) return "man";
+  return "neutral";
+}
+
+function getPersonaAgeBandKey(age) {
+  const value = String(age || "").toLowerCase();
+  if (value.includes("teen")) return "teens";
+  if (value.includes("20")) return "20s";
+  if (value.includes("30")) return "30s";
+  if (value.includes("40")) return "40s";
+  if (value.includes("50")) return "50s";
+  if (value.includes("60")) return "60s";
+  return "fallback";
+}
+
+function pickBySeed(items, seed) {
+  if (!items || !items.length) return "";
+  return items[hashString(seed) % items.length];
+}
+
+function render() {
+  const project = getActiveProject();
+  setBriefForm(project);
+  ensureRecommendations(project, false);
+  if (ensurePersonaInstances(project, [...project.recommendedPersonaIds, ...project.selectedPersonaIds])) saveState();
+  applyStaticTranslations();
+  renderViews();
+  renderInputMode();
+  renderWorkspace();
+  renderProjectChrome();
+  renderSummary();
+  renderPersonas();
+  renderValidation();
+  renderInsightsAndMemos();
+  renderGlobalMetrics();
+}
+
+function renderViews() {
+  const view = uiStore.getView(state);
+  const step = uiStore.getStep(state);
+  document.body.dataset.view = view;
+  els.landingView.hidden = view !== "landing";
+  els.workspaceView.hidden = view !== "workspace";
+  els.projectView.hidden = view !== "project";
+  document.querySelectorAll(".step-panel").forEach((panel) => {
+    panel.classList.toggle("is-active", panel.dataset.stepPanel === step);
+  });
+  document.querySelectorAll(".step-button").forEach((button) => {
+    button.classList.toggle("is-active", button.dataset.step === step);
+  });
+}
+
+function showView(view) {
+  uiStore.setView(state, view);
+  saveState();
+  render();
+  if (view === "landing") window.setTimeout(resizeCanvas, 0);
+}
+
+function setStep(step, shouldSave = true) {
+  if (!uiStore.setStep(state, step)) return;
+  if (step === "personas") ensureRecommendations(getActiveProject(), true);
+  if (shouldSave) saveState();
+  render();
+}
+
+function setBriefForm(project) {
+  els.projectName.value = project.name || "";
+  els.projectAudience.value = project.audience || "";
+  els.projectProblem.value = project.problem || "";
+  els.projectSolution.value = project.solution || "";
+  els.projectPricing.value = project.pricing || "";
+  els.projectAlternative.value = project.alternative || "";
+  els.projectNarrative.value = project.narrative || "";
+}
+
+function setInputMode(mode) {
+  const project = getActiveProject();
+  project.inputMode = mode === "narrative" ? "narrative" : "structured";
+  if (project.inputMode === "narrative" && !project.narrative.trim()) {
+    project.narrative = buildNarrativeFromStructured(project);
+  }
+  if (project.inputMode === "structured" && project.narrative.trim()) {
+    syncNarrativeIntoFields(false, { localOnly: true });
+  }
+  projectStore.touchProject(project);
+  saveState();
+  setBriefForm(project);
+  renderInputMode();
+  renderSummary();
+  renderWorkspace();
+  renderProjectChrome();
+}
+
+function renderInputMode() {
+  const project = getActiveProject();
+  const mode = project.inputMode === "narrative" ? "narrative" : "structured";
+  const fieldCount = countFilledBriefFields(project);
+  const missing = getMissingBriefFields(project);
+  const status = project.syncState && project.syncState.updatedAt
+    ? t("sync.quality", { count: fieldCount })
+    : t("sync.ready");
+
+  document.getElementById("defineStep").dataset.inputMode = mode;
+  els.structuredMode.classList.toggle("is-active", mode === "structured");
+  els.narrativeMode.classList.toggle("is-active", mode === "narrative");
+  els.structuredMode.setAttribute("aria-pressed", String(mode === "structured"));
+  els.narrativeMode.setAttribute("aria-pressed", String(mode === "narrative"));
+  els.inputModeCopy.textContent = mode === "narrative" ? t("define.modeCopyNarrative") : t("define.modeCopyStructured");
+  els.syncStatus.textContent = status;
+  els.syncStatus.title = missing.length ? t("sync.missing", { fields: missing.join(", ") }) : t("sync.updated");
+}
+
+async function syncNarrativeIntoFields(shouldToast, options = {}) {
+  const project = getActiveProject();
+  const narrative = (project.narrative || els.projectNarrative.value || "").trim();
+  if (!narrative) {
+    if (shouldToast) showToast(t("toast.noNarrative"));
+    return false;
+  }
+  const extracted = await projectBriefService.requestProjectSync(narrative, options);
+  ["audience", "problem", "solution", "pricing", "alternative"].forEach((field) => {
+    if (extracted[field]) project[field] = extracted[field];
+  });
+  project.narrative = narrative;
+  project.syncState = {
+    fieldCount: countFilledBriefFields(project),
+    missing: getMissingBriefFields(project),
+    updatedAt: new Date().toISOString()
+  };
+  projectStore.touchProject(project);
+  setBriefForm(project);
+  saveState();
+  renderInputMode();
+  renderWorkspace();
+  renderProjectChrome();
+  if (shouldToast) showToast(t("toast.synced"));
+  return true;
+}
+
+function normalizeSyncedFields(input) {
+  return projectBriefService.normalizeSyncedFields(input);
+}
+
+function hasSyncedField(input) {
+  return projectBriefService.hasSyncedField(input);
+}
+
+function buildNarrativeFromStructured(project) {
+  return projectBriefService.buildNarrativeFromStructured(project);
+}
+
+function getExampleBrief() {
+  return projectBriefService.getExampleBrief();
+}
+
+function isDefaultProjectName(name) {
+  const value = String(name || "").trim();
+  if (!value) return true;
+  return SUPPORTED_LANGS.some((lang) => value === I18N[lang]["project.untitled"]);
+}
+
+function isProjectBriefEmpty(project) {
+  return projectBriefService.isProjectBriefEmpty(project);
+}
+
+function fillExampleBrief(shouldToast = true) {
+  const project = getActiveProject();
+  const example = getExampleBrief();
+  let changed = false;
+  const fill = (field, value) => {
+    const current = String(project[field] || "").trim();
+    const shouldReplaceDefaultTitle = field === "name" && isDefaultProjectName(project[field]);
+    if (!current || shouldReplaceDefaultTitle) {
+      project[field] = value;
+      changed = true;
+    }
+  };
+
+  fill("name", example.name);
+  fill("audience", example.audience);
+  fill("problem", example.problem);
+  fill("solution", example.solution);
+  fill("pricing", example.pricing);
+  fill("alternative", example.alternative);
+  fill("narrative", example.narrative);
+
+  if (!changed) return false;
+
+  project.syncState = {
+    fieldCount: countFilledBriefFields(project),
+    missing: getMissingBriefFields(project),
+    updatedAt: new Date().toISOString()
+  };
+  projectStore.touchProject(project);
+  setBriefForm(project);
+  saveState();
+  renderInputMode();
+  renderWorkspace();
+  renderProjectChrome();
+  renderSummary();
+  if (shouldToast) showToast(t("toast.exampleFilled"));
+  return true;
+}
+
+function countFilledBriefFields(project) {
+  return projectBriefService.countFilledBriefFields(project);
+}
+
+function getMissingBriefFields(project) {
+  return projectBriefService.getMissingBriefFields(project);
+}
+
+function renderWorkspace() {
+  const activeProject = getActiveProject();
+  const rendered = projectWorkspacePage.renderWorkspacePage(state.projects, state.activeProjectId, activeProject);
+  els.projectList.innerHTML = rendered.projectListHtml;
+  els.activeProjectName.textContent = rendered.activeProjectName;
+  els.workspaceSelected.textContent = rendered.workspaceSelected;
+  els.workspaceSignal.textContent = rendered.workspaceSignal;
+}
+
+function renderProjectCard(project, activeProjectId) {
+  return projectCardComponent.renderProjectCard(project, activeProjectId);
+}
+
+function renderProjectChrome() {
+  const project = getActiveProject();
+  const rendered = projectWorkspacePage.renderProjectChrome(project);
+  els.projectShellTitle.textContent = rendered.title;
+  els.projectSignal.textContent = rendered.signal;
+  els.projectSelected.textContent = rendered.selected;
+  els.projectInsightCount.textContent = rendered.insightCount;
+}
+
+function renderSummary() {
+  const project = getActiveProject();
+  const rendered = summaryPage.renderSummaryPage(project, summaryGenerationActive);
+  els.summaryCard.classList.toggle("is-loading", rendered.state === "loading");
+  els.summaryCard.classList.toggle("is-ready", rendered.state === "ready");
+  els.summaryCard.classList.toggle("is-empty", rendered.state === "empty");
+  els.summaryCard.innerHTML = rendered.html;
+}
+
+function getEmptySummaryPreview(project) {
+  return summaryService.getEmptySummaryPreview(project);
+}
+
+function renderPersonas() {
+  renderSelectionStrip();
+  renderRecommendedPersonas();
+  renderLibraryGrid();
+}
+
+function renderSelectionStrip() {
+  const project = getActiveProject();
+  els.selectionStrip.innerHTML = personasPage.renderSelectionStrip(project);
+}
+
+function renderRecommendedPersonas() {
+  if (!personaLibraryReady) return;
+  const project = getActiveProject();
+  ensureRecommendations(project, false);
+  syncRecommendedWithSelection(project);
+  const recommended = project.recommendedPersonaIds.map(getPersonaById).filter(Boolean).slice(0, 5);
+  els.recommendedPersonaGrid.classList.remove("is-loading");
+  els.recommendedPersonaGrid.setAttribute("aria-busy", "false");
+  els.recommendedPersonaGrid.innerHTML = personasPage.renderRecommendedGrid(recommended);
+}
+
+function showRecommendedPersonaLoading() {
+  const count = Math.max(3, Math.min(5, getActiveProject().recommendedPersonaIds.length || 5));
+  els.recommendedPersonaGrid.classList.add("is-loading");
+  els.recommendedPersonaGrid.setAttribute("aria-busy", "true");
+  els.recommendedPersonaGrid.innerHTML = personasPage.renderRecommendedLoading(count);
+}
+
+function renderLibraryGrid() {
+  if (!els.libraryGrid) return;
+  const project = getActiveProject();
+  const query = (els.librarySearch.value || "").trim().toLowerCase();
+  const library = getLibrary().filter((persona) => {
+    if (!query) return true;
+    const view = getPersonaLocalizedView(persona);
+    return [persona.id, persona.name, view.name, getPersonaDisplayName(persona, project), view.context, view.summary, view.age, view.gender, ...(persona.tags || [])]
+      .join(" ")
+      .toLowerCase()
+      .includes(query);
+  });
+  els.libraryGrid.innerHTML = personasPage.renderLibraryGrid(library);
+}
+
+function renderPersonaCard(persona, source) {
+  return personaCardComponent.renderPersonaCard(persona, getActiveProject(), source);
+}
+
+function renderValidation() {
+  const project = getActiveProject();
+  const rendered = resultsPage.renderResultsPage(project);
+  els.resultGrid.innerHTML = rendered.resultGridHtml;
+}
+
+function renderValidationCard(feedback, persona, project) {
+  return feedbackCardComponent.renderFeedbackCard(feedback, persona, project);
+}
+
+function renderInsightsAndMemos() {
+  const project = getActiveProject();
+  const rendered = resultsPage.renderResultsPage(project);
+  els.metricStack.innerHTML = rendered.metricStackHtml;
+  els.insightList.innerHTML = rendered.insightListHtml;
+  els.memoList.innerHTML = rendered.memoListHtml;
+}
+
+function renderGlobalMetrics() {
+  const project = getActiveProject();
+  const totalInsights = state.projects.reduce((sum, item) => sum + item.insights.length, 0);
+  els.heroSignal.textContent = String(getProjectSignal(project));
+  els.heroProjects.textContent = String(state.projects.length);
+  els.heroInsights.textContent = String(totalInsights);
+}
+
+async function runSummaryGeneration() {
+  if (summaryGenerationActive) return;
+  const project = getActiveProject();
+  if (!summaryService.canGenerateSummary(project)) {
+    showToast(t("toast.summaryUnavailable"));
+    return;
+  }
+  if (project.inputMode === "narrative") {
+    if (!project.narrative.trim() && countFilledBriefFields(project)) {
+      project.narrative = buildNarrativeFromStructured(project);
+      setBriefForm(project);
+    }
+    const synced = await syncNarrativeIntoFields(false);
+    if (!synced) {
+      showToast(t("toast.noNarrative"));
+      return;
+    }
+  }
+  setButtonBusy(els.summarizeProject, true);
+  summaryGenerationActive = true;
+  renderSummary();
+  try {
+    const [summary] = await Promise.all([
+      summaryService.requestProjectSummary(project),
+      delay(720)
+    ]);
+    project.summary = summary;
+    projectStore.touchProject(project);
+    await refreshRecommendationsWithAi(project, true);
+    saveState();
+    summaryGenerationActive = false;
+    setButtonBusy(els.summarizeProject, false);
+    render();
+    showToast(t("toast.summaryGenerated"));
+  } finally {
+    if (summaryGenerationActive) {
+      summaryGenerationActive = false;
+      setButtonBusy(els.summarizeProject, false);
+      renderSummary();
+    }
+  }
+}
+
+function canGenerateSummary(project) {
+  return summaryService.canGenerateSummary(project);
+}
+
+function getProjectSummaryPayload(project) {
+  return summaryService.getProjectSummaryPayload(project);
+}
+
+function getProjectAiPayload(project) {
+  return {
+    id: project.id,
+    ...getProjectSummaryPayload(project),
+    summary: getSummaryView(project)
+  };
+}
+
+function getPersonaAiPayload(persona, project) {
+  const instance = project ? getPersonaInstance(project, persona.id) : null;
+  const view = getPersonaLocalizedView(persona);
+  return {
+    id: persona.id,
+    name: getPersonaDisplayName(persona, project),
+    displayName: getPersonaDisplayName(persona, project),
+    baseName: persona.name,
+    localizedBaseName: view.name,
+    instanceId: instance ? instance.id : "",
+    ageBand: view.age,
+    genderPresentation: view.gender,
+    context: view.context,
+    summary: view.summary,
+    goal: view.goal,
+    pain: view.pain,
+    risk: persona.risk,
+    price: persona.price,
+    adoption: persona.adoption,
+    tags: persona.tags || [],
+    detailedInfo: project && project.personaPatches ? project.personaPatches[persona.id] || "" : ""
+  };
+}
+
+function getFeedbackAiPayload(feedback, persona, project) {
+  const view = getFeedbackView(feedback, persona, project);
+  const personaView = persona ? getPersonaLocalizedView(persona) : null;
+  return {
+    personaId: feedback.personaId,
+    personaInstanceId: feedback.personaInstanceId || (project && persona && getPersonaInstance(project, persona.id) ? getPersonaInstance(project, persona.id).id : ""),
+    personaDisplayName: feedback.personaDisplayName || (persona ? getPersonaDisplayName(persona, project) : feedback.personaId),
+    personaBaseName: feedback.personaBaseName || (personaView ? personaView.name : ""),
+    personaCanonicalName: persona ? persona.name : "",
+    score: feedback.score,
+    intent: feedback.intent,
+    urgency: feedback.urgency,
+    confidence: feedback.confidence,
+    verdict: view.verdict,
+    adoptReason: view.adoptReason,
+    rejectReason: view.rejectReason,
+    unansweredQuestion: view.unansweredQuestion,
+    improvement: view.improvement,
+    competitorComparison: feedback.competitorComparison || "",
+    citedFact: feedback.citedFact || ""
+  };
+}
+
+function normalizeGeneratedSummary(input, project) {
+  return summaryService.normalizeGeneratedSummary(input, project);
+}
+
+function delay(ms) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+function buildProjectSummary(project) {
+  return summaryService.buildProjectSummary(project);
+}
+
+function getSummaryView(project) {
+  return summaryService.getSummaryView(project);
+}
+
+function ensureRecommendations(project, selectIfEmpty) {
+  if (!project.recommendedPersonaIds.length) refreshRecommendations(project, selectIfEmpty);
+}
+
+function refreshRecommendations(project, selectIfEmpty) {
+  const ids = getLocalRecommendedPersonaIds(project);
+  applyRecommendedPersonaIds(project, ids, selectIfEmpty);
+  applyRecommendedPersonaDetails(project, ids, null);
+}
+
+async function refreshRecommendationsWithAi(project, selectIfEmpty) {
+  const recommendation = await personaRecommendationService.requestPersonaRecommendations(project);
+  const ids = recommendation.ids;
+  applyRecommendedPersonaIds(project, ids, selectIfEmpty);
+  applyRecommendedPersonaDetails(project, ids, recommendation.aiResult);
+}
+
+function getLocalRecommendedPersonaIds(project, rotation = Number(project.recommendationRefreshCount) || 0) {
+  return personaRecommendationService.getLocalRecommendedPersonaIds(project, rotation);
+}
+
+function applyRecommendedPersonaIds(project, ids, selectIfEmpty) {
+  personaRecommendationService.applyRecommendedPersonaIds(project, ids, selectIfEmpty);
+}
+
+function syncRecommendedWithSelection(project, focusedId = "") {
+  personaRecommendationService.syncRecommendedWithSelection(project, focusedId);
+}
+
+function normalizePersonaIdList(ids, validIds) {
+  return personaRecommendationService.normalizePersonaIdList(ids, validIds);
+}
+
+function normalizeRecommendedPersonaIds(input, fallbackIds, project, rotation = 0) {
+  return personaRecommendationService.normalizeRecommendedPersonaIds(input, fallbackIds, project, rotation);
+}
+
+function applyRecommendedPersonaDetails(project, ids, aiResult) {
+  personaDetailService.applyRecommendedPersonaDetails(project, ids, aiResult);
+}
+
+function buildPersonaInstanceSpaceRentalDetail(persona, project) {
+  const lang = currentLang();
+  const displayName = getPersonaDisplayName(persona, project);
+  const view = getPersonaLocalizedView(persona);
+  const subjectName = `${displayName} 씨는`;
+  const personaText = [
+    persona.id,
+    persona.name,
+    persona.context,
+    persona.summary,
+    persona.goal,
+    persona.pain,
+    view.name,
+    view.context,
+    view.summary,
+    view.goal,
+    view.pain,
+    ...(persona.tags || [])
+  ].join(" ").toLowerCase();
+  const has = (...keywords) => keywords.some((keyword) => personaText.includes(keyword));
+  if (has("legal", "counsel", "compliance", "procurement", "government")) {
+    return lang === "ko"
+      ? `${subjectName} 회사 워크숍이나 촬영 공간을 대관하기 전에 계약 조건, 책임 범위, 개인정보 처리, 취소 규정을 검토하는 사내 법무/조달 담당자입니다.`
+      : `${displayName} is an in-house legal or procurement lead reviewing venue rental contracts, liability, data handling, cancellation terms, and vendor risk before a company event or shoot.`;
+  }
+  if (has("indie", "founder", "startup", "creator", "streamer", "game", "content")) {
+    return lang === "ko"
+      ? `${subjectName} 사이드 프로젝트를 운영하면서 주말에는 밴드 리더로 활동합니다. 합주 공간이 자주 필요하지만 가격, 장비, 예약 가능 시간이 한눈에 보이지 않아 예약을 미루곤 합니다.`
+      : `${displayName} is a side-project builder who also leads a weekend band and needs affordable rehearsal space with clear equipment, availability, and instant booking.`;
+  }
+  if (has("student", "teen", "education", "teacher", "learner")) {
+    return lang === "ko"
+      ? `${subjectName} 동아리 모임이나 발표 연습을 위한 공간을 예산 안에서 찾습니다. 위치, 가격, 이용 규칙이 단순해야 팀원들을 설득할 수 있습니다.`
+      : `${displayName} is a budget-conscious user looking for club, study, or presentation-practice space where location, price, and booking rules are easy to understand.`;
+  }
+  if (has("smb", "owner", "restaurant", "retail", "salon", "local", "hospitality", "fitness", "real estate")) {
+    return lang === "ko"
+      ? `${subjectName} 비어 있는 매장, 스튜디오, 살롱, 클래스 공간을 유휴 시간대 수익으로 연결하고 싶어 합니다. 다만 공간 파손, 노쇼, 정산 지연이 가장 큰 걱정입니다.`
+      : `${displayName} is a local space owner who wants to earn from an unused shop, studio, salon, or class space during off-hours while managing damage, no-show, and payout risk.`;
+  }
+  if (has("operations", "manager", "warehouse", "support", "admin")) {
+    return lang === "ko"
+      ? `${subjectName} 워크숍이나 교육 장소를 반복적으로 예약하는 운영 담당자입니다. 접근성, 수용 인원, 이용 규칙, 현장 지원 여부를 빠르게 비교해야 합니다.`
+      : `${displayName} is an operations owner repeatedly booking workshop or training venues and comparing accessibility, capacity, rules, and on-site support quickly.`;
+  }
+  return lang === "ko"
+    ? `${subjectName} ${view.context || view.name} 맥락에서 모임, 촬영, 워크숍, 연습에 맞는 검증된 공간을 찾습니다. 가격, 위치, 이용 조건이 명확해야 전환합니다.`
+    : `${displayName} is ${view.context || view.name} looking for a vetted space for a meetup, shoot, workshop, or practice session where price, location, and usage rules are clear.`;
+}
+
+function buildPersonaInstanceGeneralDetail(persona, project) {
+  const summary = getSummaryView(project);
+  const displayName = getPersonaDisplayName(persona, project);
+  const view = getPersonaLocalizedView(persona);
+  const subjectName = `${displayName} 씨는`;
+  const projectLabel = compactLine((summary && summary.solution) || project.name || project.problem || t("project.untitled"));
+  if (currentLang() === "ko") {
+    return `${subjectName} ${view.context || view.name} 맥락에서 ${projectLabel}을 실제 업무나 생활 흐름에 적용해보려는 사용자입니다. ${compactLine(view.pain || view.summary)} 문제가 줄어드는지 구체적인 사례로 확인하려 합니다.`;
+  }
+  return `${displayName} is ${view.context || view.name} trying to place ${projectLabel} into a real work or life routine, looking for concrete proof that it reduces ${compactLine(view.pain || view.summary)}.`;
+}
+
+function togglePersona(id) {
+  const project = getActiveProject();
+  const selected = new Set(project.selectedPersonaIds);
+  if (selected.has(id)) {
+    selected.delete(id);
+  } else {
+    if (selected.size >= 5) {
+      showToast(t("toast.limit"));
+      return;
+    }
+    selected.add(id);
+    ensurePersonaInstances(project, [id]);
+  }
+  project.selectedPersonaIds = Array.from(selected);
+  syncRecommendedWithSelection(project, id);
+  projectStore.touchProject(project);
+  saveState();
+  renderPersonas();
+  renderProjectChrome();
+  renderWorkspace();
+}
+
+async function runValidation() {
+  const project = getActiveProject();
+  if (!project.summary) {
+    showToast(t("toast.summaryFirst"));
+    setStep("define");
+    return;
+  }
+  if (project.selectedPersonaIds.length < 3) {
+    showToast(t("toast.selectThree"));
+    setStep("personas");
+    return;
+  }
+  setButtonBusy(els.runValidation, true);
+  document.body.classList.add("is-busy");
+  const stages = [
+    { label: t("progress.queue"), value: 12 },
+    { label: t("progress.context"), value: 32 },
+    { label: t("progress.validation"), value: 62 },
+    { label: t("progress.insight"), value: 86 },
+    { label: t("progress.completed"), value: 100 }
+  ];
+  const selectedPersonas = project.selectedPersonaIds.map(getPersonaById).filter(Boolean);
+  const validationRequest = feedbackService.requestPersonaValidation(project, selectedPersonas);
+
+  updateProgress(stages[0]);
+  await delay(420);
+  updateProgress(stages[1]);
+  await delay(420);
+  updateProgress(stages[2]);
+  await delay(420);
+  updateProgress(stages[3]);
+
+  const feedback = await validationRequest;
+  const run = {
+    id: `run-${Date.now()}`,
+    status: "completed",
+    createdAt: new Date().toISOString(),
+    feedback
+  };
+  updateProgress(stages[4]);
+  project.validationRuns.unshift(run);
+  project.insights.unshift(...extractInsights(project, run));
+  projectStore.touchProject(project);
+  saveState();
+  setButtonBusy(els.runValidation, false);
+  document.body.classList.remove("is-busy");
+  render();
+  showToast(t("toast.validationSaved"));
+}
+
+function updateProgress(stage) {
+  progressPanelComponent.applyProgress(stage, els);
+}
+
+function generateFeedback(persona, project, index) {
+  return feedbackService.generateFeedback(persona, project, index);
+}
+
+function normalizeValidationFeedback(input, project) {
+  return feedbackService.normalizeValidationFeedback(input, project);
+}
+
+function normalizeEnum(value, allowed, fallback) {
+  return feedbackService.normalizeEnum(value, allowed, fallback);
+}
+
+function intentFromScore(score) {
+  return feedbackService.intentFromScore(score);
+}
+
+function buildVerdict(persona, intent, project = getActiveProject()) {
+  return feedbackService.buildVerdict(persona, intent, project);
+}
+
+function getPersonaDetailsForProject(persona, project) {
+  return feedbackService.getPersonaDetailsForProject(persona, project);
+}
+
+function buildAdoptReason(persona, fact, personaDetails) {
+  return feedbackService.buildAdoptReason(persona, fact, personaDetails);
+}
+
+function buildRejectReason(persona, alternative, personaDetails) {
+  return feedbackService.buildRejectReason(persona, alternative, personaDetails);
+}
+
+function buildQuestion(persona, audience, personaDetails = "") {
+  return feedbackService.buildQuestion(persona, audience, personaDetails);
+}
+
+function buildImprovement(persona, personaDetails = "") {
+  return feedbackService.buildImprovement(persona, personaDetails);
+}
+
+function getFeedbackView(feedback, persona, project) {
+  return feedbackService.getFeedbackView(feedback, persona, project);
+}
+
+function extractInsights(project, run) {
+  return resultInsightService.extractInsights(project, run);
+}
+
+function getInsightView(insight) {
+  return resultInsightService.getInsightView(insight, getActiveProject());
+}
+
+function openPersonaDetail(id) {
+  const persona = getPersonaById(id);
+  if (!persona) return;
+  const project = getActiveProject();
+  if (ensurePersonaInstances(project, [id])) saveState();
+  const patch = project.personaPatches[id] || "";
+  els.personaDialogContent.innerHTML = personaDetailModalComponent.renderPersonaDetailModal(persona, project, patch);
+  els.personaDialogContent.querySelector("#savePersonaPatch").addEventListener("click", (event) => {
+    const personaId = event.currentTarget.dataset.personaId;
+    project.personaPatches[personaId] = els.personaDialogContent.querySelector("#personaPatchInput").value.trim();
+    if (!project.personaPatchMeta) project.personaPatchMeta = {};
+    project.personaPatchMeta[personaId] = {
+      source: "user",
+      updatedAt: new Date().toISOString()
+    };
+    projectStore.touchProject(project);
+    saveState();
+    els.personaDialog.close();
+    renderPersonas();
+    renderValidation();
+    renderInsightsAndMemos();
+    showToast(t("toast.patchSaved"));
+  });
+  els.personaDialogContent.querySelector("#clonePersona").addEventListener("click", (event) => {
+    const source = getPersonaById(event.currentTarget.dataset.personaId);
+    if (createCustomPersonaFrom(source)) els.personaDialog.close();
+  });
+  showDialog(els.personaDialog);
+}
+
+function createCustomPersona() {
+  const project = getActiveProject();
+  if (project.selectedPersonaIds.length >= 5) {
+    showToast(t("toast.limit"));
+    return;
+  }
+  const persona = {
+    id: `CP-${Date.now().toString().slice(-6)}`,
+    name: els.customName.value.trim(),
+    age: els.customAge.value.trim(),
+    gender: els.customGender.value.trim(),
+    context: els.customOccupation.value.trim(),
+    summary: t("custom.summary"),
+    image: "",
+    goal: els.customGoal.value.trim(),
+    pain: els.customPain.value.trim(),
+    risk: "medium",
+    price: "medium",
+    adoption: "pragmatic",
+    tags: ["custom"],
+    identityLocked: false,
+    sourcePresetId: null
+  };
+  project.customPersonas.push(persona);
+  project.selectedPersonaIds = appendSelectedPersona(project.selectedPersonaIds, persona.id);
+  ensurePersonaInstances(project, [persona.id]);
+  syncRecommendedWithSelection(project, persona.id);
+  saveState();
+  els.customPersonaForm.reset();
+  els.customDialog.close();
+  renderPersonas();
+  renderProjectChrome();
+  showToast(t("toast.customCreated"));
+}
+
+function createCustomPersonaFrom(source) {
+  if (!source) return false;
+  const project = getActiveProject();
+  if (project.selectedPersonaIds.length >= 5) {
+    showToast(t("toast.limit"));
+    return false;
+  }
+  const sourceView = getPersonaLocalizedView(source);
+  const persona = {
+    ...source,
+    id: `CP-${Date.now().toString().slice(-6)}`,
+    name: `${sourceView.name || source.name} ${t("custom.copySuffix")}`,
+    image: "",
+    identityLocked: false,
+    sourcePresetId: source.id
+  };
+  project.customPersonas.push(persona);
+  project.selectedPersonaIds = appendSelectedPersona(project.selectedPersonaIds, persona.id);
+  ensurePersonaInstances(project, [persona.id]);
+  syncRecommendedWithSelection(project, persona.id);
+  saveState();
+  renderPersonas();
+  renderProjectChrome();
+  showToast(t("toast.customCopy"));
+  return true;
+}
+
+function openInterview(personaId) {
+  const project = getActiveProject();
+  const latestRun = getLatestRun(project);
+  const feedback = latestRun && latestRun.feedback.find((item) => item.personaId === personaId);
+  const persona = getPersonaById(personaId);
+  if (!feedback || !persona) return;
+  const displayName = getPersonaDisplayName(persona, project);
+  currentInterview = {
+    projectId: project.id,
+    personaId,
+    feedbackId: feedback.id,
+    messages: [
+      { role: "persona", content: t("interview.start", { name: displayName, question: getFeedbackView(feedback, persona, project).unansweredQuestion }) }
+    ]
+  };
+  renderInterview(feedback, persona);
+  showDialog(els.interviewDialog);
+  els.interviewInput.focus();
+}
+
+function renderInterview(feedback, persona) {
+  const project = getActiveProject();
+  const rendered = interviewPage.renderInterviewPage(feedback, persona, project, currentInterview.messages);
+  els.interviewHeader.innerHTML = rendered.headerHtml;
+  els.messageList.innerHTML = rendered.messageListHtml;
+  els.messageList.classList.toggle("is-compact", rendered.isCompact);
+  els.messageList.scrollTop = els.messageList.scrollHeight;
+}
+
+async function sendInterviewMessage() {
+  if (!currentInterview) return;
+  const question = els.interviewInput.value.trim();
+  if (!question) return;
+  const project = getActiveProject();
+  const latestRun = getLatestRun(project);
+  const feedback = latestRun.feedback.find((item) => item.personaId === currentInterview.personaId);
+  const persona = getPersonaById(currentInterview.personaId);
+  currentInterview.messages.push({ role: "user", content: question });
+  const displayName = getPersonaDisplayName(persona, project);
+  const pendingMessage = { role: "persona", content: t("interview.thinking", { name: displayName }), pending: true };
+  currentInterview.messages.push(pendingMessage);
+  els.interviewInput.value = "";
+  renderInterview(feedback, persona);
+  setButtonBusy(els.sendInterview, true);
+  els.interviewInput.disabled = true;
+  const messages = currentInterview.messages
+    .filter((message) => !message.pending)
+    .map((message) => ({ role: message.role, content: message.content }));
+  pendingMessage.content = await interviewService.requestInterviewReply(question, persona, feedback, project, messages);
+  delete pendingMessage.pending;
+  setButtonBusy(els.sendInterview, false);
+  els.interviewInput.disabled = false;
+  renderInterview(feedback, persona);
+  els.interviewInput.focus();
+}
+
+function normalizeInterviewReply(input) {
+  return interviewService.normalizeInterviewReply(input);
+}
+
+function buildInterviewReply(question, persona, feedback, project) {
+  return interviewService.buildInterviewReply(question, persona, feedback, project);
+}
+
+async function closeInterviewWithSummary() {
+  if (!currentInterview) return;
+  const project = getActiveProject();
+  const persona = getPersonaById(currentInterview.personaId);
+  const latestRun = getLatestRun(project);
+  const feedback = latestRun.feedback.find((item) => item.personaId === currentInterview.personaId);
+  const messages = currentInterview.messages.map((message) => ({ role: message.role, content: message.content }));
+  setButtonBusy(els.closeInterview, true);
+  setButtonBusy(els.sendInterview, true);
+  els.interviewInput.disabled = true;
+  showProgressToast(t("toast.interviewSummarizing"));
+  try {
+    const summary = await interviewService.requestInterviewSummary(currentInterview, persona, feedback, project, messages);
+    project.interviewSummaries.unshift(summary);
+    project.insights.unshift({
+      id: `ins-${Date.now()}-interview`,
+      kind: "interview",
+      projectId: project.id,
+      sourceType: "interview",
+      personaIds: [persona.id],
+      claim: summary.insightClaim || t("insight.interviewClaim", { name: getPersonaDisplayName(persona, project) }),
+      evidence: summary.evidence || [summary.summary, summary.strongestRemainingObjection],
+      impact: summary.impact || "medium",
+      confidence: summary.confidence || feedback.confidence,
+      recommendedAction: summary.recommendedAction || summary.recommendedNextEdit,
+      status: "new"
+    });
+    currentInterview = null;
+    saveState();
+    els.interviewDialog.close();
+    setStep("interview");
+    showToast(t("toast.interviewSummary"));
+  } finally {
+    hideProgressToast();
+    setButtonBusy(els.closeInterview, false);
+    setButtonBusy(els.sendInterview, false);
+    els.interviewInput.disabled = false;
+  }
+}
+
+function buildLocalInterviewSummary(interview, persona, feedback, project) {
+  return interviewService.buildLocalInterviewSummary(interview, persona, feedback, project);
+}
+
+function normalizeInterviewSummary(input, interview, persona, feedback, project) {
+  return interviewService.normalizeInterviewSummary(input, interview, persona, feedback, project);
+}
+
+function saveMemo() {
+  const content = els.memoInput.value.trim();
+  if (!content) return;
+  const project = getActiveProject();
+  project.memos.unshift({
+    id: `memo-${Date.now()}`,
+    content,
+    createdAt: new Date().toISOString()
+  });
+  els.memoInput.value = "";
+  projectStore.touchProject(project);
+  saveState();
+  renderInsightsAndMemos();
+  showToast(t("toast.memoSaved"));
+}
+
+function hydratePersonaLibrary() {
+  window.setTimeout(() => {
+    personaLibraryReady = true;
+    renderPersonas();
+  }, 620);
+}
+
+function appendSelectedPersona(selectedIds, personaId) {
+  const next = selectedIds.filter((id) => id !== personaId);
+  if (next.length >= 5) return [...selectedIds];
+  next.push(personaId);
+  return next;
+}
+
+function setButtonBusy(button, busy) {
+  button.disabled = busy;
+  button.setAttribute("aria-busy", String(busy));
+}
+
+function showDialog(dialog) {
+  overlayUi.showDialog(dialog);
+}
+
+function getOpenDialog() {
+  return overlayUi.getOpenDialog();
+}
+
+function showDialogToast(message, progress = false) {
+  overlayUi.showDialogToast(message, progress);
+}
+
+function hideDialogToast(progressOnly = false) {
+  overlayUi.hideDialogToast(progressOnly);
+}
+
+function showToast(message) {
+  overlayUi.showToast(message);
+}
+
+function showProgressToast(message) {
+  overlayUi.showProgressToast(message);
+}
+
+function hideProgressToast() {
+  overlayUi.hideProgressToast();
+}
+
+function exportState() {
+  const payload = JSON.stringify(state, null, 2);
+  const blob = new Blob([payload], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `persoracle-signal-lab-${new Date().toISOString().slice(0, 10)}.json`;
+  anchor.click();
+  URL.revokeObjectURL(url);
+  showToast(t("toast.exported"));
+}
+
+function resetState() {
+  const confirmed = window.confirm(t("confirm.reset"));
+  if (!confirmed) return;
+  store.clearState();
+  state = loadState();
+  saveState();
+  render();
+  showToast(t("toast.reset"));
+}
+
+function estimateProjectCompleteness(project) {
+  return resultInsightService.estimateProjectCompleteness(project);
+}
+
+function getProjectSignal(project) {
+  return resultInsightService.getProjectSignal(project);
+}
+
+function averageSignal(run) {
+  return resultInsightService.averageSignal(run);
+}
+
+function getLatestRun(project) {
+  return resultInsightService.getLatestRun(project);
+}
+
+function renderAvatar(persona, alt) {
+  if (persona && persona.image) {
+    return `<img src="${ASSET_BASE}${escapeHTML(persona.image)}" alt="${escapeHTML(alt)}" />`;
+  }
+  if (persona && persona.identityLocked === false) {
+    return renderAnonymousAvatar(alt);
+  }
+  return `<span class="initials" aria-label="${escapeHTML(alt)}">${escapeHTML(getInitials(alt))}</span>`;
+}
+
+function renderAnonymousAvatar(alt) {
+  return `
+    <span class="anonymous-avatar" aria-label="${escapeHTML(alt)}">
+      <span class="anonymous-head" aria-hidden="true"></span>
+      <span class="anonymous-shoulders" aria-hidden="true"></span>
+    </span>
+  `;
+}
+
+function getInitials(name) {
+  return String(name || "P")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
+}
+
+function formatIntent(intent) {
+  return t(`intent.${intent}`);
+}
+
+function formatEnum(value) {
+  return t(`enum.${value}`);
+}
+
+function formatDate(value) {
+  const locale = currentLang() === "ko" ? "ko-KR" : "en-US";
+  return new Date(value).toLocaleString(locale, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+function compactLine(value) {
+  const text = String(value || "").replace(/\s+/g, " ").trim();
+  return text.length > 118 ? `${text.slice(0, 115)}...` : text;
+}
+
+function escapeHTML(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function hashString(value) {
+  let hash = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    hash = (hash << 5) - hash + value.charCodeAt(index);
+    hash |= 0;
+  }
+  return Math.abs(hash);
+}
+
+function toggleMotion() {
+  signalAnimation.enabled = !signalAnimation.enabled;
+  document.body.classList.toggle("motion-off", !signalAnimation.enabled);
+  uiStore.setMotionEnabled(state, signalAnimation.enabled);
+  saveState();
+  if (signalAnimation.enabled) animateCanvas();
+  showToast(signalAnimation.enabled ? t("toast.motionOn") : t("toast.motionOff"));
+}
+
+function setupCanvas() {
+  if (!uiStore.isMotionEnabled(state)) {
+    signalAnimation.enabled = false;
+    document.body.classList.add("motion-off");
+  }
+  window.addEventListener("resize", resizeCanvas);
+  resizeCanvas();
+  if (signalAnimation.enabled) animateCanvas();
+}
+
+function resizeCanvas() {
+  const canvas = els.signalCanvas;
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const rect = canvas.getBoundingClientRect();
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, Math.floor(rect.width * ratio));
+  canvas.height = Math.max(1, Math.floor(rect.height * ratio));
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  buildParticles(rect.width || window.innerWidth, rect.height || 520);
+  drawCanvas(ctx, rect.width || window.innerWidth, rect.height || 520, 0);
+}
+
+function buildParticles(width, height) {
+  const count = width < 700 ? 30 : 52;
+  signalAnimation.particles = Array.from({ length: count }, (_, index) => ({
+    x: hashString(`x-${index}`) % Math.max(1, Math.floor(width)),
+    y: hashString(`y-${index}`) % Math.max(1, Math.floor(height)),
+    speed: 0.25 + (hashString(`s-${index}`) % 14) / 50,
+    phase: hashString(`p-${index}`) % 360
+  }));
+}
+
+function animateCanvas(time = 0) {
+  const canvas = els.signalCanvas;
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const rect = canvas.getBoundingClientRect();
+  drawCanvas(ctx, rect.width || window.innerWidth, rect.height || 520, time);
+  if (signalAnimation.enabled) {
+    signalAnimation.frame = window.requestAnimationFrame(animateCanvas);
+  }
+}
+
+function drawCanvas(ctx, width, height, time) {
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = "#111512";
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.strokeStyle = "rgba(244, 197, 66, 0.08)";
+  ctx.lineWidth = 1;
+  for (let x = 0; x < width; x += 52) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, height);
+    ctx.stroke();
+  }
+  for (let y = 0; y < height; y += 52) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(width, y);
+    ctx.stroke();
+  }
+
+  signalAnimation.particles.forEach((particle, index) => {
+    const offset = signalAnimation.enabled ? Math.sin((time / 900) + particle.phase) * 10 : 0;
+    const x = (particle.x + offset + time * 0.006 * particle.speed) % width;
+    const y = particle.y + Math.cos((time / 1200) + particle.phase) * 12;
+    ctx.fillStyle = index % 5 === 0 ? "rgba(244, 197, 66, 0.9)" : "rgba(8, 127, 111, 0.76)";
+    ctx.beginPath();
+    ctx.arc(x, y, index % 5 === 0 ? 2.4 : 1.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (index > 0 && index % 3 === 0) {
+      const prev = signalAnimation.particles[index - 1];
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(prev.x, prev.y);
+      ctx.stroke();
+    }
+  });
+
+  ctx.fillStyle = "rgba(255, 255, 255, 0.05)";
+  ctx.fillRect(0, Math.max(0, height - 92), width, 92);
+}

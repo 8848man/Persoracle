@@ -7,6 +7,7 @@ const vm = require("vm");
 
 const MVP_ROOT = path.resolve(__dirname, "..");
 const APP_PATH = path.join(MVP_ROOT, "app.js");
+const RUNTIME_PATH = path.join(MVP_ROOT, "src", "app", "runtime.js");
 const SHARED_CONSTANTS_PATH = path.join(MVP_ROOT, "src", "shared", "constants", "app-constants.js");
 const SHARED_I18N_PATH = path.join(MVP_ROOT, "src", "shared", "i18n", "messages.js");
 const API_CLIENT_PATH = path.join(MVP_ROOT, "src", "shared", "services", "api-client.js");
@@ -90,7 +91,7 @@ function syntaxCheck(filePath) {
 }
 
 async function exerciseAppCharacterization() {
-  const appCode = fs.readFileSync(APP_PATH, "utf8");
+  const runtimeCode = fs.readFileSync(RUNTIME_PATH, "utf8");
   const sharedConstantsCode = fs.readFileSync(SHARED_CONSTANTS_PATH, "utf8");
   const sharedI18nCode = fs.readFileSync(SHARED_I18N_PATH, "utf8");
   const apiClientCode = fs.readFileSync(API_CLIENT_PATH, "utf8");
@@ -184,7 +185,7 @@ ${interviewServiceCode}
 ${summaryPageCode}
 ${summaryCardComponentCode}
 ${summaryServiceCode}
-${appCode}
+${runtimeCode}
 (async () => {
   activeLanguage = "ko";
   state.preferences.lang = "ko";
@@ -727,26 +728,32 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes("./src/features/summary/pages/summary-page.js"), true, "home page loads the summary page script");
     assert.strictEqual(home.body.includes("./src/features/summary/components/summary-card.js"), true, "home page loads the summary card component script");
     assert.strictEqual(home.body.includes("./src/features/summary/services/summary-service.js"), true, "home page loads the summary service script");
+    assert.strictEqual(home.body.includes("./src/app/runtime.js"), true, "home page loads the app runtime script");
 
     const appJs = await requestText(port, "/app.js");
     assert.strictEqual(appJs.statusCode, 200, "static app.js is served");
-    assert.strictEqual(appJs.body.includes("window.createPersoracleApiClient"), true, "static app.js reads the shared API client boundary");
-    assert.strictEqual(appJs.body.includes("window.createPersoracleProjectCardComponent"), true, "static app.js reads the project card component boundary");
-    assert.strictEqual(appJs.body.includes("window.createPersoracleProjectWorkspacePage"), true, "static app.js reads the workspace page boundary");
-    assert.strictEqual(appJs.body.includes("window.createPersoracleProjectBriefService"), true, "static app.js reads the project brief service boundary");
-    assert.strictEqual(appJs.body.includes("window.createPersoraclePersonaState"), true, "static app.js reads the persona state boundary");
-    assert.strictEqual(appJs.body.includes("window.createPersoraclePersonasPage"), true, "static app.js reads the personas page boundary");
-    assert.strictEqual(appJs.body.includes("window.createPersoraclePersonaCardComponent"), true, "static app.js reads the persona card component boundary");
-    assert.strictEqual(appJs.body.includes("window.createPersoraclePersonaRecommendationService"), true, "static app.js reads the persona recommendation service boundary");
-    assert.strictEqual(appJs.body.includes("window.createPersoracleResultsPage"), true, "static app.js reads the results page boundary");
-    assert.strictEqual(appJs.body.includes("window.createPersoracleFeedbackCardComponent"), true, "static app.js reads the feedback card component boundary");
-    assert.strictEqual(appJs.body.includes("window.createPersoracleFeedbackService"), true, "static app.js reads the feedback service boundary");
-    assert.strictEqual(appJs.body.includes("window.createPersoracleResultInsightService"), true, "static app.js reads the result insight service boundary");
-    assert.strictEqual(appJs.body.includes("window.createPersoracleInterviewPage"), true, "static app.js reads the interview page boundary");
-    assert.strictEqual(appJs.body.includes("window.createPersoracleInterviewService"), true, "static app.js reads the interview service boundary");
-    assert.strictEqual(appJs.body.includes("window.createPersoracleSummaryPage"), true, "static app.js reads the summary page boundary");
-    assert.strictEqual(appJs.body.includes("window.createPersoracleSummaryCardComponent"), true, "static app.js reads the summary card component boundary");
-    assert.strictEqual(appJs.body.includes("window.createPersoracleSummaryService"), true, "static app.js reads the summary service boundary");
+    assert.strictEqual(appJs.body.includes("document.addEventListener"), true, "static app.js remains the DOMContentLoaded entry point");
+    assert.strictEqual(appJs.body.includes("start();"), true, "static app.js starts the extracted runtime");
+
+    const runtimeJs = await requestText(port, "/src/app/runtime.js");
+    assert.strictEqual(runtimeJs.statusCode, 200, "app runtime script is served");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoracleApiClient"), true, "app runtime reads the shared API client boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoracleProjectCardComponent"), true, "app runtime reads the project card component boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoracleProjectWorkspacePage"), true, "app runtime reads the workspace page boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoracleProjectBriefService"), true, "app runtime reads the project brief service boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoraclePersonaState"), true, "app runtime reads the persona state boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoraclePersonasPage"), true, "app runtime reads the personas page boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoraclePersonaCardComponent"), true, "app runtime reads the persona card component boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoraclePersonaRecommendationService"), true, "app runtime reads the persona recommendation service boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoracleResultsPage"), true, "app runtime reads the results page boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoracleFeedbackCardComponent"), true, "app runtime reads the feedback card component boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoracleFeedbackService"), true, "app runtime reads the feedback service boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoracleResultInsightService"), true, "app runtime reads the result insight service boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoracleInterviewPage"), true, "app runtime reads the interview page boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoracleInterviewService"), true, "app runtime reads the interview service boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoracleSummaryPage"), true, "app runtime reads the summary page boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoracleSummaryCardComponent"), true, "app runtime reads the summary card component boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoracleSummaryService"), true, "app runtime reads the summary service boundary");
 
     const sharedConstantsJs = await requestText(port, "/src/shared/constants/app-constants.js");
     assert.strictEqual(sharedConstantsJs.statusCode, 200, "shared constants script is served");
@@ -853,6 +860,7 @@ async function exerciseServerCharacterization() {
 
 async function main() {
   syntaxCheck(APP_PATH);
+  syntaxCheck(RUNTIME_PATH);
   syntaxCheck(SHARED_CONSTANTS_PATH);
   syntaxCheck(SHARED_I18N_PATH);
   syntaxCheck(API_CLIENT_PATH);

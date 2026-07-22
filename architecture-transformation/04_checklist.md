@@ -353,6 +353,16 @@ After every completed loop, the agent MUST append a new record to this section a
 - [x] Phase Report checklist completed.
 - [x] Next Phase checklist completed with `Phase 11: Frontend Feature Completion Audit` selected next per the user-specified execution order.
 
+### Loop Record: 2026-07-22 / `Phase 11: App Entry Runtime Boundary`
+
+- [x] Planning checklist completed for `Phase 11: Frontend Feature Completion Audit`, scoped to shrinking `MVP_v1\app.js` into an entry-only file while preserving the existing browser runtime.
+- [x] Implementation checklist completed with the existing frontend runtime moved into `MVP_v1\src\app\runtime.js`, `MVP_v1\app.js` reduced to a DOMContentLoaded entry stub, and `MVP_v1\index.html` updated to load the extracted runtime before the entry script only.
+- [x] Validation checklist completed with `node MVP_v1\tests\characterization.test.js`, `node --check MVP_v1\app.js`, `node --check MVP_v1\src\app\runtime.js`, `node --check MVP_v1\server.js`, `node --check MVP_v1\tests\characterization.test.js`, full `MVP_v1/**/*.js` syntax checks, `git diff --check`, plus a static runtime probe confirming `/`, `/app.js`, and `/src/app/runtime.js` are all served and wired together.
+- [x] Architecture Review checklist completed with the entry-point boundary strengthened: `MVP_v1\app.js` now owns startup only, while the unchanged frontend runtime behavior remains in the app layer for further Phase 11 extraction work.
+- [x] Commit Readiness checklist completed and ready to commit as `refactor: extract app runtime entry`.
+- [x] Phase Report checklist completed.
+- [x] Next Phase checklist completed with `Phase 11` continuation for the remaining shared/runtime responsibility extraction selected next.
+
 ## 1. Planning Checklist
 
 - [ ] Read `architecture-transformation/00_master_plan.md`.
