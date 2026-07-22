@@ -67,6 +67,13 @@ const projectBriefService = window.createPersoracleProjectBriefService({
   exampleBriefs: EXAMPLE_BRIEFS,
   isDefaultProjectName
 });
+const personaState = window.createPersoraclePersonaState({
+  currentLang,
+  hashString,
+  getPersonaById,
+  personaTranslations: PERSONA_TRANSLATIONS,
+  personaInstanceNamePools: PERSONA_INSTANCE_NAME_POOLS
+});
 const personaRecommendationService = window.createPersoraclePersonaRecommendationService({
   getLibrary,
   ensurePersonaInstances,
@@ -520,20 +527,7 @@ function getPersonaById(id, project = null) {
 }
 
 function ensurePersonaInstances(project, personaIds) {
-  if (!project) return false;
-  if (!project.personaInstances || typeof project.personaInstances !== "object") project.personaInstances = {};
-  let changed = false;
-  const ids = [...new Set((personaIds || []).map((id) => String(id || "").trim()).filter(Boolean))];
-  ids.forEach((id, index) => {
-    const persona = getPersonaById(id, project);
-    if (!persona) return;
-    const current = project.personaInstances[id];
-    if (!current || current.basePersonaId !== id || !String(current.displayName || "").trim()) {
-      project.personaInstances[id] = createPersonaInstance(project, persona, index);
-      changed = true;
-    }
-  });
-  return changed;
+  return personaState.ensurePersonaInstances(project, personaIds);
 }
 
 function createPersonaInstance(project, persona, index = 0) {
@@ -554,32 +548,19 @@ function createPersonaInstance(project, persona, index = 0) {
 }
 
 function getPersonaInstance(project, personaId) {
-  return project && project.personaInstances ? project.personaInstances[personaId] || null : null;
+  return personaState.getPersonaInstance(project, personaId);
 }
 
 function getPersonaDisplayName(persona, project = getActiveProject()) {
-  if (!persona) return "";
-  const instance = getPersonaInstance(project, persona.id);
-  return String(instance && instance.displayName || persona.name || persona.id).trim();
+  return personaState.getPersonaDisplayName(persona, project);
 }
 
 function getPersonaLocalizedField(persona, field, lang = currentLang()) {
-  if (!persona) return "";
-  if (persona.identityLocked === false) return String(persona[field] || "").trim();
-  const localized = PERSONA_TRANSLATIONS[lang] && PERSONA_TRANSLATIONS[lang][persona.id];
-  return String(localized && localized[field] || persona[field] || "").trim();
+  return personaState.getPersonaLocalizedField(persona, field, lang);
 }
 
 function getPersonaLocalizedView(persona) {
-  return {
-    name: getPersonaLocalizedField(persona, "name"),
-    context: getPersonaLocalizedField(persona, "context"),
-    summary: getPersonaLocalizedField(persona, "summary"),
-    goal: getPersonaLocalizedField(persona, "goal"),
-    pain: getPersonaLocalizedField(persona, "pain"),
-    age: formatPersonaAge(persona && persona.age),
-    gender: formatPersonaGender(persona && persona.gender)
-  };
+  return personaState.getPersonaLocalizedView(persona);
 }
 
 function formatPersonaAge(age) {
