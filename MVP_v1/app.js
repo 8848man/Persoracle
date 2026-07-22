@@ -77,6 +77,12 @@ const feedbackService = window.createPersoracleFeedbackService({
   getPersonaLocalizedField,
   getActiveProject
 });
+const interviewService = window.createPersoracleInterviewService({
+  t,
+  getPersonaDisplayName,
+  getFeedbackView,
+  normalizeEnum
+});
 const summaryService = window.createPersoracleSummaryService({
   t,
   currentLang,
@@ -1908,9 +1914,7 @@ async function sendInterviewMessage() {
 }
 
 function normalizeInterviewReply(input) {
-  if (typeof input === "string") return input.trim();
-  if (!input || typeof input !== "object") return "";
-  return String(input.reply || "").trim();
+  return interviewService.normalizeInterviewReply(input);
 }
 
 function buildInterviewReply(question, persona, feedback, project) {
@@ -1981,36 +1985,11 @@ async function closeInterviewWithSummary() {
 }
 
 function buildLocalInterviewSummary(interview, persona, feedback, project) {
-  const userQuestions = interview.messages.filter((message) => message.role === "user").map((message) => message.content);
-  const feedbackView = getFeedbackView(feedback, persona, project);
-  return {
-    id: `iv-${Date.now()}`,
-    personaId: interview.personaId,
-    createdAt: new Date().toISOString(),
-    summary: t("interview.summary", { name: getPersonaDisplayName(persona, project), topic: userQuestions[0] || feedbackView.unansweredQuestion }),
-    strongestRemainingObjection: feedbackView.rejectReason,
-    recommendedNextEdit: feedbackView.improvement
-  };
+  return interviewService.buildLocalInterviewSummary(interview, persona, feedback, project);
 }
 
 function normalizeInterviewSummary(input, interview, persona, feedback, project) {
-  if (!input || typeof input !== "object") return null;
-  const fallback = buildLocalInterviewSummary(interview, persona, feedback, project);
-  const evidence = Array.isArray(input.evidence)
-    ? input.evidence.map((item) => String(item || "").trim()).filter(Boolean).slice(0, 2)
-    : [];
-  return {
-    ...fallback,
-    source: "gemini",
-    summary: String(input.summary || fallback.summary).trim(),
-    strongestRemainingObjection: String(input.strongestRemainingObjection || fallback.strongestRemainingObjection).trim(),
-    recommendedNextEdit: String(input.recommendedNextEdit || fallback.recommendedNextEdit).trim(),
-    insightClaim: String(input.insightClaim || "").trim(),
-    evidence: evidence.length ? evidence : [fallback.summary, fallback.strongestRemainingObjection],
-    impact: normalizeEnum(input.impact, ["low", "medium", "high"], "medium"),
-    confidence: normalizeEnum(input.confidence, ["low", "medium", "high"], feedback.confidence || "medium"),
-    recommendedAction: String(input.recommendedAction || input.recommendedNextEdit || fallback.recommendedNextEdit).trim()
-  };
+  return interviewService.normalizeInterviewSummary(input, interview, persona, feedback, project);
 }
 
 function saveMemo() {

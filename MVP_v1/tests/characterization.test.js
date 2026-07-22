@@ -16,6 +16,7 @@ const PROJECT_STATE_PATH = path.join(MVP_ROOT, "src", "features", "project", "st
 const PROJECT_BRIEF_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "project", "services", "project-brief-service.js");
 const PERSONA_RECOMMENDATION_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "services", "persona-recommendation-service.js");
 const FEEDBACK_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "results", "services", "feedback-service.js");
+const INTERVIEW_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "interview", "services", "interview-service.js");
 const SUMMARY_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "summary", "services", "summary-service.js");
 const SERVER_PATH = path.join(MVP_ROOT, "server.js");
 
@@ -78,6 +79,7 @@ async function exerciseAppCharacterization() {
   const projectBriefServiceCode = fs.readFileSync(PROJECT_BRIEF_SERVICE_PATH, "utf8");
   const personaRecommendationServiceCode = fs.readFileSync(PERSONA_RECOMMENDATION_SERVICE_PATH, "utf8");
   const feedbackServiceCode = fs.readFileSync(FEEDBACK_SERVICE_PATH, "utf8");
+  const interviewServiceCode = fs.readFileSync(INTERVIEW_SERVICE_PATH, "utf8");
   const summaryServiceCode = fs.readFileSync(SUMMARY_SERVICE_PATH, "utf8");
   const storage = new Map();
   const context = {
@@ -126,6 +128,7 @@ ${projectStateCode}
 ${projectBriefServiceCode}
 ${personaRecommendationServiceCode}
 ${feedbackServiceCode}
+${interviewServiceCode}
 ${summaryServiceCode}
 ${appCode}
 (async () => {
@@ -281,6 +284,24 @@ ${appCode}
     "High conviction",
     "feedback view preserves provider-authored feedback text"
   );
+  assert.strictEqual(
+    normalizeInterviewReply({ reply: "  Thanks for clarifying.  " }),
+    "Thanks for clarifying.",
+    "interview reply normalization still trims provider replies"
+  );
+  const normalizedInterviewSummary = normalizeInterviewSummary({
+    summary: "Conversation summary",
+    strongestRemainingObjection: "Needs legal clarity",
+    recommendedNextEdit: "Clarify policy",
+    evidence: ["Quote one"],
+    impact: "high",
+    confidence: "medium"
+  }, {
+    personaId: persona.id,
+    messages: [{ role: "user", content: "What would block adoption?" }]
+  }, persona, normalizedFeedback[0], blank);
+  assert.strictEqual(normalizedInterviewSummary.summary, "Conversation summary", "interview summary normalization preserves provider summary");
+  assert.deepStrictEqual(normalizedInterviewSummary.evidence, ["Quote one"], "interview summary normalization preserves provider evidence");
 
   blank.selectedPersonaIds = ["PP-001", "PP-002", "PP-003", "PP-004", "PP-005"];
   togglePersona("PP-006");
@@ -382,6 +403,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes("./src/features/project/services/project-brief-service.js"), true, "home page loads the project brief service script");
     assert.strictEqual(home.body.includes("./src/features/personas/services/persona-recommendation-service.js"), true, "home page loads the persona recommendation service script");
     assert.strictEqual(home.body.includes("./src/features/results/services/feedback-service.js"), true, "home page loads the feedback service script");
+    assert.strictEqual(home.body.includes("./src/features/interview/services/interview-service.js"), true, "home page loads the interview service script");
     assert.strictEqual(home.body.includes("./src/features/summary/services/summary-service.js"), true, "home page loads the summary service script");
 
     const appJs = await requestText(port, "/app.js");
@@ -390,6 +412,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(appJs.body.includes("window.createPersoracleProjectBriefService"), true, "static app.js reads the project brief service boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoraclePersonaRecommendationService"), true, "static app.js reads the persona recommendation service boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleFeedbackService"), true, "static app.js reads the feedback service boundary");
+    assert.strictEqual(appJs.body.includes("window.createPersoracleInterviewService"), true, "static app.js reads the interview service boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleSummaryService"), true, "static app.js reads the summary service boundary");
 
     const sharedConstantsJs = await requestText(port, "/src/shared/constants/app-constants.js");
@@ -427,6 +450,10 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(feedbackServiceJs.statusCode, 200, "feedback service script is served");
     assert.strictEqual(feedbackServiceJs.body.includes("createPersoracleFeedbackService"), true, "feedback service script exports the feedback service factory");
 
+    const interviewServiceJs = await requestText(port, "/src/features/interview/services/interview-service.js");
+    assert.strictEqual(interviewServiceJs.statusCode, 200, "interview service script is served");
+    assert.strictEqual(interviewServiceJs.body.includes("createPersoracleInterviewService"), true, "interview service script exports the interview service factory");
+
     const summaryServiceJs = await requestText(port, "/src/features/summary/services/summary-service.js");
     assert.strictEqual(summaryServiceJs.statusCode, 200, "summary service script is served");
     assert.strictEqual(summaryServiceJs.body.includes("createPersoracleSummaryService"), true, "summary service script exports the summary service factory");
@@ -446,6 +473,7 @@ async function main() {
   syntaxCheck(PROJECT_BRIEF_SERVICE_PATH);
   syntaxCheck(PERSONA_RECOMMENDATION_SERVICE_PATH);
   syntaxCheck(FEEDBACK_SERVICE_PATH);
+  syntaxCheck(INTERVIEW_SERVICE_PATH);
   syntaxCheck(SUMMARY_SERVICE_PATH);
   syntaxCheck(SERVER_PATH);
   await exerciseAppCharacterization();

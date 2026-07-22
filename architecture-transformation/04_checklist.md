@@ -143,6 +143,16 @@ After every completed loop, the agent MUST append a new record to this section a
 - [x] Phase Report checklist completed.
 - [x] Next Phase checklist completed with project-sync heuristic, persona-detail enrichment, and result-metrics boundaries identified as the next candidate set.
 
+### Loop Record: 2026-07-22 / `Phase 8: Interview Service Boundary`
+
+- [x] Planning checklist completed for `Phase 8: Frontend API Client and Service Boundary`, scoped to interview reply and summary normalization only.
+- [x] Implementation checklist completed without feature, UX, API response, prompt, DOM structure, or localStorage changes.
+- [x] Validation checklist completed with `node MVP_v1\tests\characterization.test.js`, `node --check MVP_v1\app.js`, `node --check MVP_v1\server.js`, `node --check MVP_v1\src\features\interview\services\interview-service.js`, `node --check MVP_v1\tests\characterization.test.js`, full `MVP_v1/**/*.js` syntax checks, `git diff --check`, characterization runtime probes for `/`, `/app.js`, and `/src/features/interview/services/interview-service.js`, plus an interview-service equivalence probe confirming `normalizeInterviewReply`, `buildLocalInterviewSummary`, and `normalizeInterviewSummary` remain aligned with `HEAD:MVP_v1/app.js`.
+- [x] Architecture Review checklist completed with interview reply normalization, local interview summary construction, and AI interview summary normalization moved from `app.js` into `src/features/interview/services/interview-service.js`, while `app.js` retained dialog orchestration and the keyword-based fallback reply logic.
+- [x] Commit Readiness checklist completed for this phase with the interview feature service boundary change set only.
+- [x] Phase Report checklist completed.
+- [x] Next Phase checklist completed with project-sync heuristic, persona-detail enrichment, result-metrics, and interview fallback reply boundaries identified as the next candidate set.
+
 ## 1. Planning Checklist
 
 - [ ] Read `architecture-transformation/00_master_plan.md`.
