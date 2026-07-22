@@ -28,6 +28,9 @@ const store = window.createPersoracleAppStore({
   getLocalRecommendedPersonaIds,
   ensurePersonaInstances
 });
+const projectStore = window.createPersoracleProjectStore({
+  createProject: store.createProject
+});
 let state = store.loadState();
 let personaLibraryReady = false;
 let currentInterview = null;
@@ -84,7 +87,7 @@ function bindEvents() {
   els.projectNarrative.addEventListener("input", () => {
     const project = getActiveProject();
     project.narrative = els.projectNarrative.value;
-    project.updatedAt = new Date().toISOString();
+    projectStore.touchProject(project);
     saveState();
     renderInputMode();
   });
@@ -121,7 +124,7 @@ function bindEvents() {
     const field = map[event.target.id];
     if (!field) return;
     project[field] = event.target.value;
-    project.updatedAt = new Date().toISOString();
+    projectStore.touchProject(project);
     saveState();
     renderProjectChrome();
     renderWorkspace();
@@ -132,9 +135,7 @@ function bindEvents() {
   els.projectList.addEventListener("click", (event) => {
     const card = event.target.closest("[data-open-project]");
     if (!card) return;
-    state.activeProjectId = card.dataset.openProject;
-    showView("project");
-    setStep("define", false);
+    projectStore.openProject(state, card.dataset.openProject);
     saveState();
     render();
   });
@@ -367,22 +368,18 @@ function saveState() {
 }
 
 function createProject(seed = {}) {
-  return store.createProject(seed);
+  return projectStore.createProject(seed);
 }
 
 function createAndOpenProject() {
-  const project = createProject();
-  state.projects.unshift(project);
-  state.activeProjectId = project.id;
-  state.ui.view = "project";
-  state.ui.step = "define";
+  projectStore.createAndOpenProject(state);
   saveState();
   render();
   showToast(t("toast.projectCreated"));
 }
 
 function getActiveProject() {
-  return store.getActiveProject(state);
+  return projectStore.getActiveProject(state);
 }
 
 function getLibrary(project = null) {
@@ -573,7 +570,7 @@ function setInputMode(mode) {
   if (project.inputMode === "structured" && project.narrative.trim()) {
     syncNarrativeIntoFields(false, { localOnly: true });
   }
-  project.updatedAt = new Date().toISOString();
+  projectStore.touchProject(project);
   saveState();
   setBriefForm(project);
   renderInputMode();
@@ -624,7 +621,7 @@ async function syncNarrativeIntoFields(shouldToast, options = {}) {
     missing: getMissingBriefFields(project),
     updatedAt: new Date().toISOString()
   };
-  project.updatedAt = new Date().toISOString();
+  projectStore.touchProject(project);
   setBriefForm(project);
   saveState();
   renderInputMode();
@@ -771,7 +768,7 @@ function fillExampleBrief(shouldToast = true) {
     missing: getMissingBriefFields(project),
     updatedAt: new Date().toISOString()
   };
-  project.updatedAt = new Date().toISOString();
+  projectStore.touchProject(project);
   setBriefForm(project);
   saveState();
   renderInputMode();
@@ -1095,7 +1092,7 @@ async function runSummaryGeneration() {
       delay(720)
     ]);
     project.summary = normalizeGeneratedSummary(aiSummary, project) || buildProjectSummary(project);
-    project.updatedAt = new Date().toISOString();
+    projectStore.touchProject(project);
     await refreshRecommendationsWithAi(project, true);
     saveState();
     summaryGenerationActive = false;
@@ -1283,7 +1280,7 @@ function applyRecommendedPersonaIds(project, ids, selectIfEmpty) {
     project.selectedPersonaIds = [...ids];
   }
   syncRecommendedWithSelection(project);
-  project.updatedAt = new Date().toISOString();
+  projectStore.touchProject(project);
 }
 
 function syncRecommendedWithSelection(project, focusedId = "") {
@@ -1622,7 +1619,7 @@ function togglePersona(id) {
   }
   project.selectedPersonaIds = Array.from(selected);
   syncRecommendedWithSelection(project, id);
-  project.updatedAt = new Date().toISOString();
+  projectStore.touchProject(project);
   saveState();
   renderPersonas();
   renderProjectChrome();
@@ -1676,7 +1673,7 @@ async function runValidation() {
   updateProgress(stages[4]);
   project.validationRuns.unshift(run);
   project.insights.unshift(...extractInsights(project, run));
-  project.updatedAt = new Date().toISOString();
+  projectStore.touchProject(project);
   saveState();
   setButtonBusy(els.runValidation, false);
   document.body.classList.remove("is-busy");
@@ -1946,7 +1943,7 @@ function openPersonaDetail(id) {
       source: "user",
       updatedAt: new Date().toISOString()
     };
-    project.updatedAt = new Date().toISOString();
+    projectStore.touchProject(project);
     saveState();
     els.personaDialog.close();
     renderPersonas();
@@ -2209,7 +2206,7 @@ function saveMemo() {
     createdAt: new Date().toISOString()
   });
   els.memoInput.value = "";
-  project.updatedAt = new Date().toISOString();
+  projectStore.touchProject(project);
   saveState();
   renderInsightsAndMemos();
   showToast(t("toast.memoSaved"));

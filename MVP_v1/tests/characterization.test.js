@@ -10,6 +10,7 @@ const APP_PATH = path.join(MVP_ROOT, "app.js");
 const SHARED_CONSTANTS_PATH = path.join(MVP_ROOT, "src", "shared", "constants", "app-constants.js");
 const SHARED_I18N_PATH = path.join(MVP_ROOT, "src", "shared", "i18n", "messages.js");
 const SHARED_STATE_PATH = path.join(MVP_ROOT, "src", "shared", "state", "app-store.js");
+const PROJECT_STATE_PATH = path.join(MVP_ROOT, "src", "features", "project", "state", "project-store.js");
 const SERVER_PATH = path.join(MVP_ROOT, "server.js");
 
 class ClassList {
@@ -65,6 +66,7 @@ async function exerciseAppCharacterization() {
   const sharedConstantsCode = fs.readFileSync(SHARED_CONSTANTS_PATH, "utf8");
   const sharedI18nCode = fs.readFileSync(SHARED_I18N_PATH, "utf8");
   const sharedStateCode = fs.readFileSync(SHARED_STATE_PATH, "utf8");
+  const projectStateCode = fs.readFileSync(PROJECT_STATE_PATH, "utf8");
   const storage = new Map();
   const context = {
     console,
@@ -106,6 +108,7 @@ async function exerciseAppCharacterization() {
 ${sharedConstantsCode}
 ${sharedI18nCode}
 ${sharedStateCode}
+${projectStateCode}
 ${appCode}
 (async () => {
   activeLanguage = "ko";
@@ -246,10 +249,11 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes("./src/shared/constants/app-constants.js"), true, "home page loads the shared constants script");
     assert.strictEqual(home.body.includes("./src/shared/i18n/messages.js"), true, "home page loads the shared i18n script");
     assert.strictEqual(home.body.includes("./src/shared/state/app-store.js"), true, "home page loads the shared state script");
+    assert.strictEqual(home.body.includes("./src/features/project/state/project-store.js"), true, "home page loads the project state script");
 
     const appJs = await requestText(port, "/app.js");
     assert.strictEqual(appJs.statusCode, 200, "static app.js is served");
-    assert.strictEqual(appJs.body.includes("window.createPersoracleAppStore"), true, "static app.js reads the shared state boundary");
+    assert.strictEqual(appJs.body.includes("window.createPersoracleProjectStore"), true, "static app.js reads the project state boundary");
 
     const sharedConstantsJs = await requestText(port, "/src/shared/constants/app-constants.js");
     assert.strictEqual(sharedConstantsJs.statusCode, 200, "shared constants script is served");
@@ -261,6 +265,10 @@ async function exerciseServerCharacterization() {
     const sharedStateJs = await requestText(port, "/src/shared/state/app-store.js");
     assert.strictEqual(sharedStateJs.statusCode, 200, "shared state script is served");
     assert.strictEqual(sharedStateJs.body.includes("createPersoracleAppStore"), true, "shared state script exports the state store factory");
+
+    const projectStateJs = await requestText(port, "/src/features/project/state/project-store.js");
+    assert.strictEqual(projectStateJs.statusCode, 200, "project state script is served");
+    assert.strictEqual(projectStateJs.body.includes("createPersoracleProjectStore"), true, "project state script exports the project store factory");
   } finally {
     child.kill();
   }
@@ -271,6 +279,7 @@ async function main() {
   syntaxCheck(SHARED_CONSTANTS_PATH);
   syntaxCheck(SHARED_I18N_PATH);
   syntaxCheck(SHARED_STATE_PATH);
+  syntaxCheck(PROJECT_STATE_PATH);
   syntaxCheck(SERVER_PATH);
   await exerciseAppCharacterization();
   await exerciseServerCharacterization();
