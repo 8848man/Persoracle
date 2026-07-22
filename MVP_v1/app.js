@@ -705,13 +705,13 @@ let signalAnimation = {
   particles: []
 };
 
-document.addEventListener("DOMContentLoaded", () => {
-  cacheElements();
-  bindEvents();
-  render();
-  hydratePersonaLibrary();
-  setupCanvas();
-});
+document.addEventListener("DOMContentLoaded", () => window.PersoracleBootstrap({
+  cacheElements,
+  bindEvents,
+  render,
+  hydratePersonaLibrary,
+  setupCanvas
+}));
 
 function cacheElements() {
   [
