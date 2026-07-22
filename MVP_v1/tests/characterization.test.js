@@ -16,6 +16,7 @@ const PROJECT_STATE_PATH = path.join(MVP_ROOT, "src", "features", "project", "st
 const PROJECT_BRIEF_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "project", "services", "project-brief-service.js");
 const PERSONA_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "personas", "components", "persona-card.js");
 const PERSONA_RECOMMENDATION_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "services", "persona-recommendation-service.js");
+const FEEDBACK_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "results", "components", "feedback-card.js");
 const FEEDBACK_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "results", "services", "feedback-service.js");
 const RESULT_INSIGHT_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "results", "services", "result-insight-service.js");
 const INTERVIEW_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "interview", "services", "interview-service.js");
@@ -82,6 +83,7 @@ async function exerciseAppCharacterization() {
   const projectBriefServiceCode = fs.readFileSync(PROJECT_BRIEF_SERVICE_PATH, "utf8");
   const personaCardComponentCode = fs.readFileSync(PERSONA_CARD_COMPONENT_PATH, "utf8");
   const personaRecommendationServiceCode = fs.readFileSync(PERSONA_RECOMMENDATION_SERVICE_PATH, "utf8");
+  const feedbackCardComponentCode = fs.readFileSync(FEEDBACK_CARD_COMPONENT_PATH, "utf8");
   const feedbackServiceCode = fs.readFileSync(FEEDBACK_SERVICE_PATH, "utf8");
   const resultInsightServiceCode = fs.readFileSync(RESULT_INSIGHT_SERVICE_PATH, "utf8");
   const interviewServiceCode = fs.readFileSync(INTERVIEW_SERVICE_PATH, "utf8");
@@ -134,6 +136,7 @@ ${projectStateCode}
 ${projectBriefServiceCode}
 ${personaCardComponentCode}
 ${personaRecommendationServiceCode}
+${feedbackCardComponentCode}
 ${feedbackServiceCode}
 ${resultInsightServiceCode}
 ${interviewServiceCode}
@@ -296,6 +299,9 @@ ${appCode}
     "High conviction",
     "feedback view preserves provider-authored feedback text"
   );
+  const feedbackCardHtml = renderValidationCard(normalizedFeedback[0], persona, blank);
+  assert.strictEqual(feedbackCardHtml.includes("feedback-card"), true, "feedback card rendering keeps the feedback card class");
+  assert.strictEqual(feedbackCardHtml.includes('data-interview-persona="PP-020"'), true, "feedback card rendering keeps the interview CTA");
   assert.strictEqual(
     normalizeInterviewReply({ reply: "  Thanks for clarifying.  " }),
     "Thanks for clarifying.",
@@ -425,6 +431,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes("./src/features/project/services/project-brief-service.js"), true, "home page loads the project brief service script");
     assert.strictEqual(home.body.includes("./src/features/personas/components/persona-card.js"), true, "home page loads the persona card component script");
     assert.strictEqual(home.body.includes("./src/features/personas/services/persona-recommendation-service.js"), true, "home page loads the persona recommendation service script");
+    assert.strictEqual(home.body.includes("./src/features/results/components/feedback-card.js"), true, "home page loads the feedback card component script");
     assert.strictEqual(home.body.includes("./src/features/results/services/feedback-service.js"), true, "home page loads the feedback service script");
     assert.strictEqual(home.body.includes("./src/features/results/services/result-insight-service.js"), true, "home page loads the result insight service script");
     assert.strictEqual(home.body.includes("./src/features/interview/services/interview-service.js"), true, "home page loads the interview service script");
@@ -437,6 +444,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(appJs.body.includes("window.createPersoracleProjectBriefService"), true, "static app.js reads the project brief service boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoraclePersonaCardComponent"), true, "static app.js reads the persona card component boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoraclePersonaRecommendationService"), true, "static app.js reads the persona recommendation service boundary");
+    assert.strictEqual(appJs.body.includes("window.createPersoracleFeedbackCardComponent"), true, "static app.js reads the feedback card component boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleFeedbackService"), true, "static app.js reads the feedback service boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleResultInsightService"), true, "static app.js reads the result insight service boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleInterviewService"), true, "static app.js reads the interview service boundary");
@@ -478,6 +486,10 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(personaRecommendationServiceJs.statusCode, 200, "persona recommendation service script is served");
     assert.strictEqual(personaRecommendationServiceJs.body.includes("createPersoraclePersonaRecommendationService"), true, "persona recommendation service script exports the persona recommendation service factory");
 
+    const feedbackCardComponentJs = await requestText(port, "/src/features/results/components/feedback-card.js");
+    assert.strictEqual(feedbackCardComponentJs.statusCode, 200, "feedback card component script is served");
+    assert.strictEqual(feedbackCardComponentJs.body.includes("createPersoracleFeedbackCardComponent"), true, "feedback card component script exports the feedback card component factory");
+
     const feedbackServiceJs = await requestText(port, "/src/features/results/services/feedback-service.js");
     assert.strictEqual(feedbackServiceJs.statusCode, 200, "feedback service script is served");
     assert.strictEqual(feedbackServiceJs.body.includes("createPersoracleFeedbackService"), true, "feedback service script exports the feedback service factory");
@@ -513,6 +525,7 @@ async function main() {
   syntaxCheck(PROJECT_BRIEF_SERVICE_PATH);
   syntaxCheck(PERSONA_CARD_COMPONENT_PATH);
   syntaxCheck(PERSONA_RECOMMENDATION_SERVICE_PATH);
+  syntaxCheck(FEEDBACK_CARD_COMPONENT_PATH);
   syntaxCheck(FEEDBACK_SERVICE_PATH);
   syntaxCheck(RESULT_INSIGHT_SERVICE_PATH);
   syntaxCheck(INTERVIEW_SERVICE_PATH);

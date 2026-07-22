@@ -92,6 +92,15 @@ const personaCardComponent = window.createPersoraclePersonaCardComponent({
   getPersonaDisplayName,
   getPersonaLocalizedView
 });
+const feedbackCardComponent = window.createPersoracleFeedbackCardComponent({
+  t,
+  escapeHTML,
+  renderAvatar,
+  formatIntent,
+  formatEnum,
+  getFeedbackView,
+  getPersonaDisplayName
+});
 const interviewService = window.createPersoracleInterviewService({
   t,
   getPersonaDisplayName,
@@ -952,32 +961,12 @@ function renderValidation() {
   }
   els.resultGrid.innerHTML = latestRun.feedback.map((feedback) => {
     const persona = getPersonaById(feedback.personaId);
-    const view = getFeedbackView(feedback, persona, project);
-    const displayName = persona ? getPersonaDisplayName(persona, project) : feedback.personaId;
-    return `
-      <article class="feedback-card">
-        <div class="feedback-head">
-          ${renderAvatar(persona, displayName)}
-          <div>
-            <h3>${escapeHTML(displayName)}</h3>
-            <p>${escapeHTML(view.verdict)}</p>
-          </div>
-          <span class="intent-label ${escapeHTML(feedback.intent)}">${formatIntent(feedback.intent)}</span>
-        </div>
-        <ul>
-          <li><strong>${escapeHTML(t("result.adopt"))}:</strong> ${escapeHTML(view.adoptReason)}</li>
-          <li><strong>${escapeHTML(t("result.reject"))}:</strong> ${escapeHTML(view.rejectReason)}</li>
-          <li><strong>${escapeHTML(t("result.question"))}:</strong> ${escapeHTML(view.unansweredQuestion)}</li>
-          <li><strong>${escapeHTML(t("result.improve"))}:</strong> ${escapeHTML(view.improvement)}</li>
-        </ul>
-        <div class="feedback-footer">
-          <span class="status-label">${escapeHTML(t("result.confidence", { value: formatEnum(feedback.confidence) }))}</span>
-          <span class="status-label">${escapeHTML(t("result.signal", { value: feedback.score }))}</span>
-          <button class="mini-btn primary" type="button" data-interview-persona="${escapeHTML(feedback.personaId)}">${escapeHTML(t("result.interview"))}</button>
-        </div>
-      </article>
-    `;
+    return renderValidationCard(feedback, persona, project);
   }).join("");
+}
+
+function renderValidationCard(feedback, persona, project) {
+  return feedbackCardComponent.renderFeedbackCard(feedback, persona, project);
 }
 
 function renderInsightsAndMemos() {
