@@ -343,6 +343,16 @@ After every completed loop, the agent MUST append a new record to this section a
 - [x] Phase Report checklist completed.
 - [x] Next Phase checklist completed with the remaining `Phase 4` interview resource compatibility aliases selected next.
 
+### Loop Record: 2026-07-22 / `Phase 4: Interview REST Compatibility Boundary`
+
+- [x] Planning checklist completed for `Phase 4: Backend RESTful Compatibility Routes`, scoped to the interview message and interview summary resource family aliases only.
+- [x] Implementation checklist completed with the new `/api/interviews/messages` and `/api/interviews/summary` compatibility routes added on the existing interview controllers only, without service, provider, prompt, payload, or response-shape changes.
+- [x] Validation checklist prepared for `node MVP_v1\tests\characterization.test.js`, `node --check MVP_v1\app.js`, `node --check MVP_v1\server.js`, `node --check MVP_v1\server\routes\api-routes.js`, `node --check MVP_v1\tests\characterization.test.js`, full `MVP_v1/**/*.js` syntax checks, `git diff --check`, plus runtime probes comparing invalid-JSON responses between `/api/ai/persona-interview` and `/api/interviews/messages`, and between `/api/ai/interview-summary` and `/api/interviews/summary`.
+- [x] Architecture Review checklist completed with the interview REST compatibility boundary strengthened in the route layer only, while controller/service/provider responsibilities remained unchanged.
+- [x] Commit Readiness checklist completed and ready to commit as `refactor: add interview rest aliases`.
+- [x] Phase Report checklist completed.
+- [x] Next Phase checklist completed with `Phase 11: Frontend Feature Completion Audit` selected next per the user-specified execution order.
+
 ## 1. Planning Checklist
 
 - [ ] Read `architecture-transformation/00_master_plan.md`.

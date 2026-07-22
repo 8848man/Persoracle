@@ -671,6 +671,34 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(restfulProjectSyncRoute.statusCode, 400, "REST project-sync alias preserves invalid JSON status");
     assert.deepStrictEqual(restfulProjectSyncRoute.body, legacyProjectSyncRoute.body, "REST project-sync alias preserves the legacy error payload");
 
+    const legacyInterviewMessageRoute = await requestJsonRequest(port, "/api/ai/persona-interview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{"
+    });
+    const restfulInterviewMessageRoute = await requestJsonRequest(port, "/api/interviews/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{"
+    });
+    assert.strictEqual(legacyInterviewMessageRoute.statusCode, 400, "legacy persona-interview route preserves invalid JSON status");
+    assert.strictEqual(restfulInterviewMessageRoute.statusCode, 400, "REST interview messages alias preserves invalid JSON status");
+    assert.deepStrictEqual(restfulInterviewMessageRoute.body, legacyInterviewMessageRoute.body, "REST interview messages alias preserves the legacy error payload");
+
+    const legacyInterviewSummaryRoute = await requestJsonRequest(port, "/api/ai/interview-summary", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{"
+    });
+    const restfulInterviewSummaryRoute = await requestJsonRequest(port, "/api/interviews/summary", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{"
+    });
+    assert.strictEqual(legacyInterviewSummaryRoute.statusCode, 400, "legacy interview-summary route preserves invalid JSON status");
+    assert.strictEqual(restfulInterviewSummaryRoute.statusCode, 400, "REST interview summary alias preserves invalid JSON status");
+    assert.deepStrictEqual(restfulInterviewSummaryRoute.body, legacyInterviewSummaryRoute.body, "REST interview summary alias preserves the legacy error payload");
+
     const home = await requestText(port, "/");
     assert.strictEqual(home.statusCode, 200, "home page is served");
     assert.strictEqual(home.body.includes("./src/shared/constants/app-constants.js"), true, "home page loads the shared constants script");

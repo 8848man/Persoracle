@@ -14,7 +14,11 @@ function createApiRouter({ healthController, aiController, sendJson }) {
     { method: "POST", pathname: "/api/projects/sync", handler: aiController.projectSync },
     { method: "POST", pathname: "/api/projects/summary", handler: aiController.projectSummary },
     { method: "POST", pathname: "/api/projects/persona-recommendations", handler: aiController.personaRecommendation },
-    { method: "POST", pathname: "/api/projects/persona-validations", handler: aiController.personaValidation }
+    { method: "POST", pathname: "/api/projects/persona-validations", handler: aiController.personaValidation },
+
+    // Resource-oriented compatibility aliases for interview workflows
+    { method: "POST", pathname: "/api/interviews/messages", handler: aiController.personaInterview },
+    { method: "POST", pathname: "/api/interviews/summary", handler: aiController.interviewSummary }
   ];
 
   return async function routeApi(req, res, url) {
