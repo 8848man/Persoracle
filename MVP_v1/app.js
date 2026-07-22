@@ -65,7 +65,9 @@ const projectBriefService = window.createPersoracleProjectBriefService({
   t,
   currentLang,
   exampleBriefs: EXAMPLE_BRIEFS,
-  isDefaultProjectName
+  isDefaultProjectName,
+  compactLine,
+  requestAi: apiClient.requestAi
 });
 const personaState = window.createPersoraclePersonaState({
   currentLang,
@@ -714,13 +716,7 @@ async function syncNarrativeIntoFields(shouldToast, options = {}) {
     if (shouldToast) showToast(t("toast.noNarrative"));
     return false;
   }
-  let extracted = null;
-  if (!options.localOnly) {
-    extracted = normalizeSyncedFields(await requestLocalAi("project-sync", { lang: currentLang(), narrative }));
-  }
-  if (!hasSyncedField(extracted)) {
-    extracted = localProjectSyncFilter(narrative);
-  }
+  const extracted = await projectBriefService.requestProjectSync(narrative, options);
   ["audience", "problem", "solution", "pricing", "alternative"].forEach((field) => {
     if (extracted[field]) project[field] = extracted[field];
   });
@@ -754,51 +750,6 @@ function normalizeSyncedFields(input) {
 
 function hasSyncedField(input) {
   return projectBriefService.hasSyncedField(input);
-}
-
-function localProjectSyncFilter(narrative) {
-  const lines = narrative
-    .split(/\n+/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-  const sentences = narrative
-    .split(/(?<=[.!?。！？])\s+|\n+/)
-    .map((sentence) => sentence.trim())
-    .filter(Boolean);
-
-  return {
-    audience: extractByLabel(lines, ["target", "audience", "customer", "user", "타깃", "대상", "고객", "사용자"]) ||
-      pickSentence(sentences, ["for ", "target", "audience", "customer", "user", "타깃", "대상", "고객", "사용자"]),
-    problem: extractByLabel(lines, ["problem", "pain", "issue", "문제", "불편", "페인"]) ||
-      pickSentence(sentences, ["problem", "pain", "hard", "struggle", "문제", "불편", "어려움", "고민"]),
-    solution: extractByLabel(lines, ["solution", "mvp", "product", "service", "솔루션", "해결", "서비스", "앱", "제품"]) ||
-      pickSentence(sentences, ["solution", "mvp", "product", "service", "app", "solve", "솔루션", "해결", "서비스", "앱", "제품"]),
-    pricing: extractByLabel(lines, ["pricing", "price", "business model", "revenue", "가격", "요금", "수익", "비즈니스 모델"]) ||
-      pickSentence(sentences, ["price", "pricing", "subscription", "paid", "free", "가격", "요금", "구독", "유료", "무료", "수익"]),
-    alternative: extractByLabel(lines, ["alternative", "competitor", "substitute", "대안", "경쟁", "기존", "현재"]) ||
-      pickSentence(sentences, ["alternative", "competitor", "instead", "currently", "대안", "경쟁", "기존", "현재", "대체"])
-  };
-}
-
-function extractByLabel(lines, labels) {
-  const normalizedLabels = labels.map((label) => label.toLowerCase());
-  for (const line of lines) {
-    const normalized = line.toLowerCase();
-    const match = normalizedLabels.find((label) => normalized.startsWith(`${label}:`) || normalized.startsWith(`${label}：`) || normalized.startsWith(`${label} -`));
-    if (match) {
-      return line.replace(/^[^:：-]+[:：-]\s*/, "").trim();
-    }
-  }
-  return "";
-}
-
-function pickSentence(sentences, keywords) {
-  const normalizedKeywords = keywords.map((keyword) => keyword.toLowerCase());
-  const found = sentences.find((sentence) => {
-    const normalized = sentence.toLowerCase();
-    return normalizedKeywords.some((keyword) => normalized.includes(keyword));
-  });
-  return found ? compactLine(found) : "";
 }
 
 function buildNarrativeFromStructured(project) {

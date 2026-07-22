@@ -263,6 +263,16 @@ After every completed loop, the agent MUST append a new record to this section a
 - [x] Phase Report checklist completed.
 - [x] Next Phase checklist completed with `Phase 8: Persona Detail Service Boundary` selected next.
 
+### Loop Record: 2026-07-22 / `Phase 8: Project Brief Sync Service Boundary`
+
+- [x] Planning checklist completed for `Phase 8: Frontend API Client and Service Boundary`, scoped to project brief sync AI/local fallback ownership only.
+- [x] Implementation checklist completed without feature, UX, API response, prompt, CSS class, DOM structure, or localStorage changes.
+- [x] Validation checklist completed with `node MVP_v1\tests\characterization.test.js`, `node --check MVP_v1\app.js`, `node --check MVP_v1\server.js`, `node --check MVP_v1\src\features\project\services\project-brief-service.js`, `node --check MVP_v1\tests\characterization.test.js`, full `MVP_v1/**/*.js` syntax checks, `git diff --check`, plus a project-brief-sync equivalence probe confirming English and CJK narrative label extraction remain aligned with the prior `app.js` fallback behavior.
+- [x] Architecture Review checklist completed with `/api/ai/project-sync` request orchestration, narrative fallback extraction, and label parsing moved from `MVP_v1/app.js` into `MVP_v1/src\features\project\services\project-brief-service.js`, while `app.js` retained only field application and UI orchestration.
+- [x] Commit Readiness checklist completed and ready to commit as `refactor: extract project brief sync service`.
+- [x] Phase Report checklist completed.
+- [x] Next Phase checklist completed with `Phase 8: Persona Detail Service Boundary` selected next.
+
 ## 1. Planning Checklist
 
 - [ ] Read `architecture-transformation/00_master_plan.md`.

@@ -273,6 +273,28 @@ ${appCode}
   );
   assert.strictEqual(hasSyncedField({ audience: "", problem: "", solution: "x" }), true, "project brief field detection still reports populated sync results");
   assert.deepStrictEqual(
+    await projectBriefService.requestProjectSync("Target: teams\\nProblem: scattered booking\\nSolution: shared board", { localOnly: true }),
+    {
+      audience: "teams",
+      problem: "scattered booking",
+      solution: "shared board",
+      pricing: "",
+      alternative: ""
+    },
+    "project brief sync service keeps the same local narrative extraction fallback"
+  );
+  assert.deepStrictEqual(
+    await projectBriefService.requestProjectSync("\\uB300\\uC0C1\\uFF1A \\uD300 \\uB9AC\\uB4DC\\n\\uBB38\\uC81C\\uFF1A \\uC608\\uC57D\\uC774 \\uD769\\uC5B4\\uC9D0\\n\\uC194\\uB8E8\\uC158\\uFF1A \\uACF5\\uC720 \\uBCF4\\uB4DC", { localOnly: true }),
+    {
+      audience: "\\uD300 \\uB9AC\\uB4DC",
+      problem: "\\uC608\\uC57D\\uC774 \\uD769\\uC5B4\\uC9D0",
+      solution: "\\uACF5\\uC720 \\uBCF4\\uB4DC",
+      pricing: "",
+      alternative: ""
+    },
+    "project brief sync service keeps the same CJK label extraction fallback"
+  );
+  assert.deepStrictEqual(
     getProjectSummaryPayload(blank),
     {
       name: blank.name,
