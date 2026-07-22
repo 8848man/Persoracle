@@ -7,6 +7,8 @@ const vm = require("vm");
 
 const MVP_ROOT = path.resolve(__dirname, "..");
 const APP_PATH = path.join(MVP_ROOT, "app.js");
+const SHARED_CONSTANTS_PATH = path.join(MVP_ROOT, "src", "shared", "constants", "app-constants.js");
+const SHARED_I18N_PATH = path.join(MVP_ROOT, "src", "shared", "i18n", "messages.js");
 const SERVER_PATH = path.join(MVP_ROOT, "server.js");
 
 class ClassList {
@@ -59,6 +61,8 @@ function syntaxCheck(filePath) {
 
 async function exerciseAppCharacterization() {
   const appCode = fs.readFileSync(APP_PATH, "utf8");
+  const sharedConstantsCode = fs.readFileSync(SHARED_CONSTANTS_PATH, "utf8");
+  const sharedI18nCode = fs.readFileSync(SHARED_I18N_PATH, "utf8");
   const storage = new Map();
   const context = {
     console,
@@ -97,6 +101,8 @@ async function exerciseAppCharacterization() {
 
   vm.createContext(context);
   const testScript = `
+${sharedConstantsCode}
+${sharedI18nCode}
 ${appCode}
 (async () => {
   activeLanguage = "ko";
@@ -232,9 +238,21 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(health.body.model, "gemini-2.5-flash", "health endpoint preserves default Gemini model");
     assert.strictEqual(typeof health.body.hasKey, "boolean", "health endpoint reports Gemini key availability as a boolean");
 
+    const home = await requestText(port, "/");
+    assert.strictEqual(home.statusCode, 200, "home page is served");
+    assert.strictEqual(home.body.includes("./src/shared/constants/app-constants.js"), true, "home page loads the shared constants script");
+    assert.strictEqual(home.body.includes("./src/shared/i18n/messages.js"), true, "home page loads the shared i18n script");
+
     const appJs = await requestText(port, "/app.js");
     assert.strictEqual(appJs.statusCode, 200, "static app.js is served");
-    assert.strictEqual(appJs.body.includes("persoracle.signalLab.mvp.v1"), true, "static app.js contains the localStorage key");
+    assert.strictEqual(appJs.body.includes("window.PersoracleSharedConstants"), true, "static app.js reads the shared constants boundary");
+
+    const sharedConstantsJs = await requestText(port, "/src/shared/constants/app-constants.js");
+    assert.strictEqual(sharedConstantsJs.statusCode, 200, "shared constants script is served");
+    assert.strictEqual(sharedConstantsJs.body.includes("persoracle.signalLab.mvp.v1"), true, "shared constants script preserves the localStorage key");
+
+    const sharedI18nJs = await requestText(port, "/src/shared/i18n/messages.js");
+    assert.strictEqual(sharedI18nJs.statusCode, 200, "shared i18n script is served");
   } finally {
     child.kill();
   }
@@ -242,6 +260,8 @@ async function exerciseServerCharacterization() {
 
 async function main() {
   syntaxCheck(APP_PATH);
+  syntaxCheck(SHARED_CONSTANTS_PATH);
+  syntaxCheck(SHARED_I18N_PATH);
   syntaxCheck(SERVER_PATH);
   await exerciseAppCharacterization();
   await exerciseServerCharacterization();

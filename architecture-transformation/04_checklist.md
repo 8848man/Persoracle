@@ -53,6 +53,16 @@ After every completed loop, the agent MUST append a new record to this section a
 - [x] Phase Report checklist completed.
 - [x] Next Phase checklist completed with frontend shared boundary work identified next.
 
+### Loop Record: 2026-07-22 / `Phase 6: Frontend Shared Constants and I18N Boundary`
+
+- [x] Planning checklist completed for `Phase 6: Frontend Shared Constants and I18N Boundary`.
+- [x] Implementation checklist completed without feature, UX, API response, prompt, or localStorage changes.
+- [x] Validation checklist completed with `node MVP_v1\tests\characterization.test.js`, `node --check MVP_v1\app.js`, `node --check MVP_v1\server.js`, `node --check MVP_v1\src\shared\constants\app-constants.js`, `node --check MVP_v1\src\shared\i18n\messages.js`, `node --check MVP_v1\tests\characterization.test.js`, `git diff --check`, characterization runtime probes for `/`, `/app.js`, `/src/shared/constants/app-constants.js`, and `/src/shared/i18n/messages.js`, plus an equivalence probe confirming shared exports match `HEAD:MVP_v1/app.js` values for `STORAGE_KEY`, `ASSET_BASE`, `PRESET_PERSONAS`, `PERSONA_TRANSLATIONS`, `PERSONA_INSTANCE_NAME_POOLS`, `SUPPORTED_LANGS`, `EXAMPLE_BRIEFS`, and `I18N`.
+- [x] Architecture Review checklist completed with shared constants and shared i18n moved out of `app.js`, runtime-only declarations returned to `app.js`, and the shared layer kept free of feature state or DOM ownership.
+- [x] Commit Readiness checklist completed for this phase and ready to commit with the shared boundary change set only.
+- [x] Phase Report checklist completed.
+- [x] Next Phase checklist completed with `Phase 7: Frontend State Boundary` selected next.
+
 ## 1. Planning Checklist
 
 - [ ] Read `architecture-transformation/00_master_plan.md`.
