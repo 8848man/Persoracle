@@ -14,6 +14,7 @@ const SHARED_STATE_PATH = path.join(MVP_ROOT, "src", "shared", "state", "app-sto
 const UI_STATE_PATH = path.join(MVP_ROOT, "src", "shared", "state", "ui-store.js");
 const PROJECT_STATE_PATH = path.join(MVP_ROOT, "src", "features", "project", "state", "project-store.js");
 const PROJECT_BRIEF_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "project", "services", "project-brief-service.js");
+const PERSONA_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "personas", "components", "persona-card.js");
 const PERSONA_RECOMMENDATION_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "services", "persona-recommendation-service.js");
 const FEEDBACK_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "results", "services", "feedback-service.js");
 const RESULT_INSIGHT_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "results", "services", "result-insight-service.js");
@@ -79,6 +80,7 @@ async function exerciseAppCharacterization() {
   const uiStateCode = fs.readFileSync(UI_STATE_PATH, "utf8");
   const projectStateCode = fs.readFileSync(PROJECT_STATE_PATH, "utf8");
   const projectBriefServiceCode = fs.readFileSync(PROJECT_BRIEF_SERVICE_PATH, "utf8");
+  const personaCardComponentCode = fs.readFileSync(PERSONA_CARD_COMPONENT_PATH, "utf8");
   const personaRecommendationServiceCode = fs.readFileSync(PERSONA_RECOMMENDATION_SERVICE_PATH, "utf8");
   const feedbackServiceCode = fs.readFileSync(FEEDBACK_SERVICE_PATH, "utf8");
   const resultInsightServiceCode = fs.readFileSync(RESULT_INSIGHT_SERVICE_PATH, "utf8");
@@ -130,6 +132,7 @@ ${sharedStateCode}
 ${uiStateCode}
 ${projectStateCode}
 ${projectBriefServiceCode}
+${personaCardComponentCode}
 ${personaRecommendationServiceCode}
 ${feedbackServiceCode}
 ${resultInsightServiceCode}
@@ -260,6 +263,9 @@ ${appCode}
   );
   assert.strictEqual(normalizedRecommendationIds.includes("PP-001"), true, "AI persona recommendations keep valid unique IDs");
   assert.strictEqual(normalizedRecommendationIds.includes("PP-002"), true, "AI persona recommendations backfill missing slots from fallback IDs");
+  const personaCardHtml = renderPersonaCard(getPersonaById("PP-020", blank), "recommended");
+  assert.strictEqual(personaCardHtml.includes("persona-card"), true, "persona card rendering keeps the persona card class");
+  assert.strictEqual(personaCardHtml.includes('data-action="toggle"'), true, "persona card rendering keeps the toggle action button");
 
   const persona = getPersonaById("PP-020", blank);
   assert.notStrictEqual(getPersonaLocalizedField(persona, "name"), persona.name, "preset persona display name is localized");
@@ -417,6 +423,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes("./src/shared/state/ui-store.js"), true, "home page loads the UI state script");
     assert.strictEqual(home.body.includes("./src/features/project/state/project-store.js"), true, "home page loads the project state script");
     assert.strictEqual(home.body.includes("./src/features/project/services/project-brief-service.js"), true, "home page loads the project brief service script");
+    assert.strictEqual(home.body.includes("./src/features/personas/components/persona-card.js"), true, "home page loads the persona card component script");
     assert.strictEqual(home.body.includes("./src/features/personas/services/persona-recommendation-service.js"), true, "home page loads the persona recommendation service script");
     assert.strictEqual(home.body.includes("./src/features/results/services/feedback-service.js"), true, "home page loads the feedback service script");
     assert.strictEqual(home.body.includes("./src/features/results/services/result-insight-service.js"), true, "home page loads the result insight service script");
@@ -428,6 +435,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(appJs.statusCode, 200, "static app.js is served");
     assert.strictEqual(appJs.body.includes("window.createPersoracleApiClient"), true, "static app.js reads the shared API client boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleProjectBriefService"), true, "static app.js reads the project brief service boundary");
+    assert.strictEqual(appJs.body.includes("window.createPersoraclePersonaCardComponent"), true, "static app.js reads the persona card component boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoraclePersonaRecommendationService"), true, "static app.js reads the persona recommendation service boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleFeedbackService"), true, "static app.js reads the feedback service boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleResultInsightService"), true, "static app.js reads the result insight service boundary");
@@ -461,6 +469,10 @@ async function exerciseServerCharacterization() {
     const projectBriefServiceJs = await requestText(port, "/src/features/project/services/project-brief-service.js");
     assert.strictEqual(projectBriefServiceJs.statusCode, 200, "project brief service script is served");
     assert.strictEqual(projectBriefServiceJs.body.includes("createPersoracleProjectBriefService"), true, "project brief service script exports the project brief service factory");
+
+    const personaCardComponentJs = await requestText(port, "/src/features/personas/components/persona-card.js");
+    assert.strictEqual(personaCardComponentJs.statusCode, 200, "persona card component script is served");
+    assert.strictEqual(personaCardComponentJs.body.includes("createPersoraclePersonaCardComponent"), true, "persona card component script exports the persona card component factory");
 
     const personaRecommendationServiceJs = await requestText(port, "/src/features/personas/services/persona-recommendation-service.js");
     assert.strictEqual(personaRecommendationServiceJs.statusCode, 200, "persona recommendation service script is served");
@@ -499,6 +511,7 @@ async function main() {
   syntaxCheck(UI_STATE_PATH);
   syntaxCheck(PROJECT_STATE_PATH);
   syntaxCheck(PROJECT_BRIEF_SERVICE_PATH);
+  syntaxCheck(PERSONA_CARD_COMPONENT_PATH);
   syntaxCheck(PERSONA_RECOMMENDATION_SERVICE_PATH);
   syntaxCheck(FEEDBACK_SERVICE_PATH);
   syntaxCheck(RESULT_INSIGHT_SERVICE_PATH);

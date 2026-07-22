@@ -84,6 +84,14 @@ const resultInsightService = window.createPersoracleResultInsightService({
   getPersonaDisplayName,
   buildImprovement
 });
+const personaCardComponent = window.createPersoraclePersonaCardComponent({
+  t,
+  escapeHTML,
+  renderAvatar,
+  formatEnum,
+  getPersonaDisplayName,
+  getPersonaLocalizedView
+});
 const interviewService = window.createPersoracleInterviewService({
   t,
   getPersonaDisplayName,
@@ -932,35 +940,7 @@ function renderLibraryGrid() {
 }
 
 function renderPersonaCard(persona, source) {
-  const project = getActiveProject();
-  const isSelected = project.selectedPersonaIds.includes(persona.id);
-  const badge = isSelected ? t("persona.selectedBadge") : source === "recommended" ? t("persona.recommendedBadge") : "";
-  const displayName = getPersonaDisplayName(persona, project);
-  const view = getPersonaLocalizedView(persona);
-  return `
-    <article class="persona-card ${isSelected ? "is-selected" : ""}">
-      <div class="persona-image">
-        ${renderAvatar(persona, displayName)}
-        ${badge ? `<span class="selected-badge">${escapeHTML(badge)}</span>` : ""}
-      </div>
-      <div class="persona-body">
-        <div>
-          <h3>${escapeHTML(displayName)}</h3>
-          <p>${escapeHTML(view.name)} / ${escapeHTML(view.context)}</p>
-        </div>
-        <div class="persona-meta">
-          <span>${escapeHTML(view.age)}</span>
-          <span>${escapeHTML(view.gender)}</span>
-          <span>${escapeHTML(formatEnum(persona.adoption))}</span>
-        </div>
-        <p>${escapeHTML(view.summary)}</p>
-        <div class="card-actions">
-          <button class="mini-btn" type="button" data-action="detail" data-persona-id="${escapeHTML(persona.id)}">${escapeHTML(t("persona.detail"))}</button>
-          <button class="mini-btn primary" type="button" data-action="toggle" data-persona-id="${escapeHTML(persona.id)}">${escapeHTML(isSelected ? t("persona.remove") : t("persona.select"))}</button>
-        </div>
-      </div>
-    </article>
-  `;
+  return personaCardComponent.renderPersonaCard(persona, getActiveProject(), source);
 }
 
 function renderValidation() {
