@@ -47,6 +47,12 @@ const apiClient = window.createPersoracleApiClient({
 const projectStore = window.createPersoracleProjectStore({
   createProject: store.createProject
 });
+const summaryService = window.createPersoracleSummaryService({
+  t,
+  currentLang,
+  isDefaultProjectName,
+  compactLine
+});
 let state = store.loadState();
 let personaLibraryReady = false;
 let currentInterview = null;
@@ -891,15 +897,7 @@ function renderSummary() {
 }
 
 function getEmptySummaryPreview(project) {
-  const name = isDefaultProjectName(project.name) ? t("project.untitled") : project.name;
-  const audience = project.audience.trim();
-  const solution = project.solution.trim();
-  return {
-    oneLine: audience ? t("summary.oneLine", { name, audience }) : t("summary.emptyOneLine"),
-    audience: audience || t("summary.emptyAudience"),
-    valueProof: solution ? compactLine(solution) : t("summary.emptyValueProof"),
-    unknown: project.pricing ? t("summary.unknownWithPricing") : t("summary.emptyUnknown")
-  };
+  return summaryService.getEmptySummaryPreview(project);
 }
 
 function renderPersonas() {
@@ -1066,7 +1064,7 @@ function renderGlobalMetrics() {
 async function runSummaryGeneration() {
   if (summaryGenerationActive) return;
   const project = getActiveProject();
-  if (!canGenerateSummary(project)) {
+  if (!summaryService.canGenerateSummary(project)) {
     showToast(t("toast.summaryUnavailable"));
     return;
   }
@@ -1086,10 +1084,10 @@ async function runSummaryGeneration() {
   renderSummary();
   try {
     const [aiSummary] = await Promise.all([
-      requestLocalAi("project-summary", { lang: currentLang(), project: getProjectSummaryPayload(project) }),
+      requestLocalAi("project-summary", { lang: currentLang(), project: summaryService.getProjectSummaryPayload(project) }),
       delay(720)
     ]);
-    project.summary = normalizeGeneratedSummary(aiSummary, project) || buildProjectSummary(project);
+    project.summary = summaryService.normalizeGeneratedSummary(aiSummary, project) || summaryService.buildProjectSummary(project);
     projectStore.touchProject(project);
     await refreshRecommendationsWithAi(project, true);
     saveState();
@@ -1107,27 +1105,11 @@ async function runSummaryGeneration() {
 }
 
 function canGenerateSummary(project) {
-  if (!project) return false;
-  const narrative = String(project.narrative || "").trim();
-  const title = isDefaultProjectName(project.name) ? "" : String(project.name || "").trim();
-  const audience = String(project.audience || "").trim();
-  const problem = String(project.problem || "").trim();
-  const solution = String(project.solution || "").trim();
-  const pricing = String(project.pricing || "").trim();
-  const alternative = String(project.alternative || "").trim();
-  const totalLength = [title, audience, problem, solution, pricing, alternative, narrative].join(" ").trim().length;
-  return narrative.length >= 18 || ((problem || solution) && totalLength >= 18);
+  return summaryService.canGenerateSummary(project);
 }
 
 function getProjectSummaryPayload(project) {
-  return {
-    name: project.name,
-    audience: project.audience,
-    problem: project.problem,
-    solution: project.solution,
-    pricing: project.pricing,
-    alternative: project.alternative
-  };
+  return summaryService.getProjectSummaryPayload(project);
 }
 
 function getProjectAiPayload(project) {
@@ -1186,26 +1168,7 @@ function getFeedbackAiPayload(feedback, persona, project) {
 }
 
 function normalizeGeneratedSummary(input, project) {
-  if (!input || typeof input !== "object") return null;
-  const fallback = buildProjectSummary(project);
-  const unknowns = Array.isArray(input.unknowns)
-    ? input.unknowns.map((item) => String(item || "").trim()).filter(Boolean).slice(0, 3)
-    : [];
-  while (unknowns.length < 3) {
-    unknowns.push(fallback.unknowns[unknowns.length] || fallback.unknowns[0]);
-  }
-  return {
-    lang: currentLang(),
-    oneLine: String(input.oneLine || fallback.oneLine).trim(),
-    audience: String(input.audience || fallback.audience).trim(),
-    problem: String(input.problem || fallback.problem).trim(),
-    solution: String(input.solution || fallback.solution).trim(),
-    pricing: String(input.pricing || fallback.pricing).trim(),
-    alternative: String(input.alternative || fallback.alternative).trim(),
-    valueProof: String(input.valueProof || fallback.valueProof).trim(),
-    unknowns,
-    generatedAt: new Date().toISOString()
-  };
+  return summaryService.normalizeGeneratedSummary(input, project);
 }
 
 function delay(ms) {
@@ -1213,33 +1176,11 @@ function delay(ms) {
 }
 
 function buildProjectSummary(project) {
-  const audience = project.audience.trim() || t("summary.defaultAudience");
-  const problem = project.problem.trim() || t("summary.defaultProblem");
-  const solution = project.solution.trim() || t("summary.defaultSolution");
-  const pricing = project.pricing.trim() || t("summary.defaultPricing");
-  const alternative = project.alternative.trim() || t("summary.defaultAlternative");
-  const name = project.name || t("project.untitled");
-  return {
-    lang: currentLang(),
-    oneLine: t("summary.oneLine", { name, audience }),
-    audience,
-    problem,
-    solution,
-    pricing,
-    alternative,
-    valueProof: solution.length > 90 ? compactLine(solution) : solution,
-    unknowns: [
-      project.pricing ? t("summary.unknownWithPricing") : t("summary.unknownNoPricing"),
-      t("summary.unknownObjection"),
-      t("summary.unknownSignal")
-    ],
-    generatedAt: new Date().toISOString()
-  };
+  return summaryService.buildProjectSummary(project);
 }
 
 function getSummaryView(project) {
-  if (!project.summary) return null;
-  return project.summary.lang === currentLang() ? project.summary : buildProjectSummary(project);
+  return summaryService.getSummaryView(project);
 }
 
 function ensureRecommendations(project, selectIfEmpty) {

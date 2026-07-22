@@ -13,6 +13,7 @@ const API_CLIENT_PATH = path.join(MVP_ROOT, "src", "shared", "services", "api-cl
 const SHARED_STATE_PATH = path.join(MVP_ROOT, "src", "shared", "state", "app-store.js");
 const UI_STATE_PATH = path.join(MVP_ROOT, "src", "shared", "state", "ui-store.js");
 const PROJECT_STATE_PATH = path.join(MVP_ROOT, "src", "features", "project", "state", "project-store.js");
+const SUMMARY_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "summary", "services", "summary-service.js");
 const SERVER_PATH = path.join(MVP_ROOT, "server.js");
 
 class ClassList {
@@ -71,6 +72,7 @@ async function exerciseAppCharacterization() {
   const sharedStateCode = fs.readFileSync(SHARED_STATE_PATH, "utf8");
   const uiStateCode = fs.readFileSync(UI_STATE_PATH, "utf8");
   const projectStateCode = fs.readFileSync(PROJECT_STATE_PATH, "utf8");
+  const summaryServiceCode = fs.readFileSync(SUMMARY_SERVICE_PATH, "utf8");
   const storage = new Map();
   const context = {
     console,
@@ -115,6 +117,7 @@ ${apiClientCode}
 ${sharedStateCode}
 ${uiStateCode}
 ${projectStateCode}
+${summaryServiceCode}
 ${appCode}
 (async () => {
   activeLanguage = "ko";
@@ -157,6 +160,42 @@ ${appCode}
   blank.problem = "Users cannot find suitable spaces.";
   blank.solution = "A marketplace for short-term space rental.";
   assert.strictEqual(canGenerateSummary(blank), true, "problem and solution are enough for summary generation");
+  assert.deepStrictEqual(
+    getProjectSummaryPayload(blank),
+    {
+      name: blank.name,
+      audience: blank.audience,
+      problem: blank.problem,
+      solution: blank.solution,
+      pricing: blank.pricing,
+      alternative: blank.alternative
+    },
+    "summary payload keeps the same transport shape"
+  );
+
+  const normalizedSummary = normalizeGeneratedSummary({
+    oneLine: "One-line summary",
+    unknowns: ["First gap"]
+  }, blank);
+  assert.strictEqual(normalizedSummary.oneLine, "One-line summary", "generated summary keeps provider content");
+  assert.strictEqual(normalizedSummary.unknowns.length, 3, "generated summary pads unknowns to three items");
+  assert.strictEqual(normalizedSummary.lang, "ko", "generated summary keeps the active language");
+
+  blank.summary = {
+    lang: "en",
+    oneLine: "English summary",
+    audience: "Busy teams",
+    problem: "Scheduling chaos",
+    solution: "Shared booking board",
+    pricing: "Subscription",
+    alternative: "Manual coordination",
+    valueProof: "Fast setup",
+    unknowns: ["Why now?", "Who pays?", "What churns?"],
+    generatedAt: new Date().toISOString()
+  };
+  const localizedFallback = getSummaryView(blank);
+  assert.notStrictEqual(localizedFallback.oneLine, "English summary", "summary view rebuilds when language differs");
+  blank.summary = null;
 
   const persona = getPersonaById("PP-020", blank);
   assert.notStrictEqual(getPersonaLocalizedField(persona, "name"), persona.name, "preset persona display name is localized");
@@ -258,10 +297,12 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes("./src/shared/state/app-store.js"), true, "home page loads the shared state script");
     assert.strictEqual(home.body.includes("./src/shared/state/ui-store.js"), true, "home page loads the UI state script");
     assert.strictEqual(home.body.includes("./src/features/project/state/project-store.js"), true, "home page loads the project state script");
+    assert.strictEqual(home.body.includes("./src/features/summary/services/summary-service.js"), true, "home page loads the summary service script");
 
     const appJs = await requestText(port, "/app.js");
     assert.strictEqual(appJs.statusCode, 200, "static app.js is served");
     assert.strictEqual(appJs.body.includes("window.createPersoracleApiClient"), true, "static app.js reads the shared API client boundary");
+    assert.strictEqual(appJs.body.includes("window.createPersoracleSummaryService"), true, "static app.js reads the summary service boundary");
 
     const sharedConstantsJs = await requestText(port, "/src/shared/constants/app-constants.js");
     assert.strictEqual(sharedConstantsJs.statusCode, 200, "shared constants script is served");
@@ -285,6 +326,10 @@ async function exerciseServerCharacterization() {
     const projectStateJs = await requestText(port, "/src/features/project/state/project-store.js");
     assert.strictEqual(projectStateJs.statusCode, 200, "project state script is served");
     assert.strictEqual(projectStateJs.body.includes("createPersoracleProjectStore"), true, "project state script exports the project store factory");
+
+    const summaryServiceJs = await requestText(port, "/src/features/summary/services/summary-service.js");
+    assert.strictEqual(summaryServiceJs.statusCode, 200, "summary service script is served");
+    assert.strictEqual(summaryServiceJs.body.includes("createPersoracleSummaryService"), true, "summary service script exports the summary service factory");
   } finally {
     child.kill();
   }
@@ -298,6 +343,7 @@ async function main() {
   syntaxCheck(SHARED_STATE_PATH);
   syntaxCheck(UI_STATE_PATH);
   syntaxCheck(PROJECT_STATE_PATH);
+  syntaxCheck(SUMMARY_SERVICE_PATH);
   syntaxCheck(SERVER_PATH);
   await exerciseAppCharacterization();
   await exerciseServerCharacterization();
