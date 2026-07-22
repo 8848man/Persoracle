@@ -28,6 +28,16 @@ const store = window.createPersoracleAppStore({
   getLocalRecommendedPersonaIds,
   ensurePersonaInstances
 });
+const uiStore = window.createPersoracleUiStore({
+  supportedLangs: SUPPORTED_LANGS,
+  stepOrder: STEP_ORDER,
+  defaultView: "landing",
+  defaultStep: "define",
+  getActiveLanguage: () => activeLanguage,
+  setActiveLanguage: (lang) => {
+    activeLanguage = lang;
+  }
+});
 const projectStore = window.createPersoracleProjectStore({
   createProject: store.createProject
 });
@@ -222,7 +232,7 @@ function detectInitialLang() {
 }
 
 function currentLang() {
-  return SUPPORTED_LANGS.includes(activeLanguage) ? activeLanguage : "en";
+  return uiStore.currentLang();
 }
 
 function t(key, params = {}) {
@@ -234,8 +244,7 @@ function t(key, params = {}) {
 }
 
 function toggleLanguage() {
-  activeLanguage = currentLang() === "ko" ? "en" : "ko";
-  state.preferences = { ...(state.preferences || {}), lang: activeLanguage };
+  uiStore.toggleLanguage(state);
   saveState();
   render();
   showToast(t("toast.language"));
@@ -523,29 +532,29 @@ function render() {
 }
 
 function renderViews() {
-  const view = state.ui.view || "landing";
+  const view = uiStore.getView(state);
+  const step = uiStore.getStep(state);
   document.body.dataset.view = view;
   els.landingView.hidden = view !== "landing";
   els.workspaceView.hidden = view !== "workspace";
   els.projectView.hidden = view !== "project";
   document.querySelectorAll(".step-panel").forEach((panel) => {
-    panel.classList.toggle("is-active", panel.dataset.stepPanel === state.ui.step);
+    panel.classList.toggle("is-active", panel.dataset.stepPanel === step);
   });
   document.querySelectorAll(".step-button").forEach((button) => {
-    button.classList.toggle("is-active", button.dataset.step === state.ui.step);
+    button.classList.toggle("is-active", button.dataset.step === step);
   });
 }
 
 function showView(view) {
-  state.ui.view = view;
+  uiStore.setView(state, view);
   saveState();
   render();
   if (view === "landing") window.setTimeout(resizeCanvas, 0);
 }
 
 function setStep(step, shouldSave = true) {
-  if (!STEP_ORDER.includes(step)) return;
-  state.ui.step = step;
+  if (!uiStore.setStep(state, step)) return;
   if (step === "personas") ensureRecommendations(getActiveProject(), true);
   if (shouldSave) saveState();
   render();
@@ -2414,15 +2423,14 @@ function hashString(value) {
 function toggleMotion() {
   signalAnimation.enabled = !signalAnimation.enabled;
   document.body.classList.toggle("motion-off", !signalAnimation.enabled);
-  state.preferences = state.preferences || {};
-  state.preferences.motion = signalAnimation.enabled;
+  uiStore.setMotionEnabled(state, signalAnimation.enabled);
   saveState();
   if (signalAnimation.enabled) animateCanvas();
   showToast(signalAnimation.enabled ? t("toast.motionOn") : t("toast.motionOff"));
 }
 
 function setupCanvas() {
-  if (state.preferences && state.preferences.motion === false) {
+  if (!uiStore.isMotionEnabled(state)) {
     signalAnimation.enabled = false;
     document.body.classList.add("motion-off");
   }
