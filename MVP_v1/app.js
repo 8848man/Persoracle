@@ -106,6 +106,13 @@ const personaCardComponent = window.createPersoraclePersonaCardComponent({
   getPersonaDisplayName,
   getPersonaLocalizedView
 });
+const personasPage = window.createPersoraclePersonasPage({
+  t,
+  escapeHTML,
+  getPersonaById,
+  getPersonaDisplayName,
+  renderPersonaCard
+});
 const feedbackCardComponent = window.createPersoracleFeedbackCardComponent({
   t,
   escapeHTML,
@@ -904,19 +911,7 @@ function renderPersonas() {
 
 function renderSelectionStrip() {
   const project = getActiveProject();
-  if (!project.selectedPersonaIds.length) {
-    els.selectionStrip.innerHTML = `<span class="chip">${escapeHTML(t("persona.selectRange"))}</span>`;
-    return;
-  }
-  els.selectionStrip.innerHTML = project.selectedPersonaIds.map((id) => {
-    const persona = getPersonaById(id);
-    const displayName = persona ? getPersonaDisplayName(persona, project) : id;
-    return `
-      <button class="chip" type="button" data-remove-persona="${escapeHTML(id)}">
-        ${escapeHTML(displayName)} x
-      </button>
-    `;
-  }).join("");
+  els.selectionStrip.innerHTML = personasPage.renderSelectionStrip(project);
 }
 
 function renderRecommendedPersonas() {
@@ -927,14 +922,14 @@ function renderRecommendedPersonas() {
   const recommended = project.recommendedPersonaIds.map(getPersonaById).filter(Boolean).slice(0, 5);
   els.recommendedPersonaGrid.classList.remove("is-loading");
   els.recommendedPersonaGrid.setAttribute("aria-busy", "false");
-  els.recommendedPersonaGrid.innerHTML = recommended.map((persona) => renderPersonaCard(persona, "recommended")).join("");
+  els.recommendedPersonaGrid.innerHTML = personasPage.renderRecommendedGrid(recommended);
 }
 
 function showRecommendedPersonaLoading() {
   const count = Math.max(3, Math.min(5, getActiveProject().recommendedPersonaIds.length || 5));
   els.recommendedPersonaGrid.classList.add("is-loading");
   els.recommendedPersonaGrid.setAttribute("aria-busy", "true");
-  els.recommendedPersonaGrid.innerHTML = Array.from({ length: count }, () => `<div class="persona-skeleton" aria-hidden="true"></div>`).join("");
+  els.recommendedPersonaGrid.innerHTML = personasPage.renderRecommendedLoading(count);
 }
 
 function renderLibraryGrid() {
@@ -949,7 +944,7 @@ function renderLibraryGrid() {
       .toLowerCase()
       .includes(query);
   });
-  els.libraryGrid.innerHTML = library.map((persona) => renderPersonaCard(persona, "library")).join("") || `<p>${escapeHTML(t("persona.noMatch"))}</p>`;
+  els.libraryGrid.innerHTML = personasPage.renderLibraryGrid(library);
 }
 
 function renderPersonaCard(persona, source) {

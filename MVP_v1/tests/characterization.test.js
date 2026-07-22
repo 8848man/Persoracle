@@ -16,6 +16,7 @@ const PROJECT_STATE_PATH = path.join(MVP_ROOT, "src", "features", "project", "st
 const PROJECT_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "project", "components", "project-card.js");
 const WORKSPACE_PAGE_PATH = path.join(MVP_ROOT, "src", "features", "project", "pages", "workspace-page.js");
 const PROJECT_BRIEF_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "project", "services", "project-brief-service.js");
+const PERSONAS_PAGE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "pages", "personas-page.js");
 const PERSONA_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "personas", "components", "persona-card.js");
 const PERSONA_RECOMMENDATION_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "services", "persona-recommendation-service.js");
 const FEEDBACK_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "results", "components", "feedback-card.js");
@@ -86,6 +87,7 @@ async function exerciseAppCharacterization() {
   const projectCardComponentCode = fs.readFileSync(PROJECT_CARD_COMPONENT_PATH, "utf8");
   const workspacePageCode = fs.readFileSync(WORKSPACE_PAGE_PATH, "utf8");
   const projectBriefServiceCode = fs.readFileSync(PROJECT_BRIEF_SERVICE_PATH, "utf8");
+  const personasPageCode = fs.readFileSync(PERSONAS_PAGE_PATH, "utf8");
   const personaCardComponentCode = fs.readFileSync(PERSONA_CARD_COMPONENT_PATH, "utf8");
   const personaRecommendationServiceCode = fs.readFileSync(PERSONA_RECOMMENDATION_SERVICE_PATH, "utf8");
   const feedbackCardComponentCode = fs.readFileSync(FEEDBACK_CARD_COMPONENT_PATH, "utf8");
@@ -142,6 +144,7 @@ ${projectStateCode}
 ${projectCardComponentCode}
 ${workspacePageCode}
 ${projectBriefServiceCode}
+${personasPageCode}
 ${personaCardComponentCode}
 ${personaRecommendationServiceCode}
 ${feedbackCardComponentCode}
@@ -170,8 +173,11 @@ ${appCode}
   els.projectSignal = new FakeNode();
   els.projectSelected = new FakeNode();
   els.projectInsightCount = new FakeNode();
+  els.selectionStrip = new FakeNode();
+  els.recommendedPersonaGrid = new FakeNode();
+  els.libraryGrid = new FakeNode();
+  els.librarySearch = new FakeNode();
 
-  renderPersonas = () => {};
   renderInputMode = () => {};
 
   const blank = createProject();
@@ -310,6 +316,27 @@ ${appCode}
   const personaCardHtml = renderPersonaCard(getPersonaById("PP-020", blank), "recommended");
   assert.strictEqual(personaCardHtml.includes("persona-card"), true, "persona card rendering keeps the persona card class");
   assert.strictEqual(personaCardHtml.includes('data-action="toggle"'), true, "persona card rendering keeps the toggle action button");
+  const personasPageSelection = personasPage.renderSelectionStrip(recommendationProject);
+  assert.strictEqual(personasPageSelection.includes('data-remove-persona="PP-001"'), true, "personas page rendering preserves selected persona chips");
+  const personasPageRecommended = personasPage.renderRecommendedGrid(
+    recommendationProject.recommendedPersonaIds.map((id) => getPersonaById(id, recommendationProject)).filter(Boolean).slice(0, 3)
+  );
+  assert.strictEqual(personasPageRecommended.includes("persona-card"), true, "personas page rendering preserves recommended persona cards");
+  assert.strictEqual(personasPageRecommended.includes(t("persona.recommendedBadge")), true, "personas page rendering preserves recommended badges");
+  const personasPageLibrary = personasPage.renderLibraryGrid([getPersonaById("PP-020", recommendationProject)]);
+  assert.strictEqual(personasPageLibrary.includes("persona-card"), true, "personas page rendering preserves library persona cards");
+  els.librarySearch.value = "creator";
+  personaLibraryReady = true;
+  state.projects = [recommendationProject];
+  state.activeProjectId = recommendationProject.id;
+  renderPersonas();
+  assert.strictEqual(els.selectionStrip.innerHTML.includes('data-remove-persona="PP-001"'), true, "persona DOM rendering still mounts selected persona chips");
+  assert.strictEqual(els.recommendedPersonaGrid.innerHTML.includes("persona-card"), true, "persona DOM rendering still mounts recommended persona cards");
+  assert.strictEqual(els.libraryGrid.innerHTML.includes("persona-card"), true, "persona DOM rendering still mounts filtered library persona cards");
+  state.projects = [blank];
+  state.activeProjectId = blank.id;
+  els.librarySearch.value = "";
+  personaLibraryReady = false;
 
   const persona = getPersonaById("PP-020", blank);
   assert.notStrictEqual(getPersonaLocalizedField(persona, "name"), persona.name, "preset persona display name is localized");
@@ -474,6 +501,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes("./src/features/project/components/project-card.js"), true, "home page loads the project card component script");
     assert.strictEqual(home.body.includes("./src/features/project/pages/workspace-page.js"), true, "home page loads the workspace page script");
     assert.strictEqual(home.body.includes("./src/features/project/services/project-brief-service.js"), true, "home page loads the project brief service script");
+    assert.strictEqual(home.body.includes("./src/features/personas/pages/personas-page.js"), true, "home page loads the personas page script");
     assert.strictEqual(home.body.includes("./src/features/personas/components/persona-card.js"), true, "home page loads the persona card component script");
     assert.strictEqual(home.body.includes("./src/features/personas/services/persona-recommendation-service.js"), true, "home page loads the persona recommendation service script");
     assert.strictEqual(home.body.includes("./src/features/results/components/feedback-card.js"), true, "home page loads the feedback card component script");
@@ -490,6 +518,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(appJs.body.includes("window.createPersoracleProjectCardComponent"), true, "static app.js reads the project card component boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleProjectWorkspacePage"), true, "static app.js reads the workspace page boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleProjectBriefService"), true, "static app.js reads the project brief service boundary");
+    assert.strictEqual(appJs.body.includes("window.createPersoraclePersonasPage"), true, "static app.js reads the personas page boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoraclePersonaCardComponent"), true, "static app.js reads the persona card component boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoraclePersonaRecommendationService"), true, "static app.js reads the persona recommendation service boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleFeedbackCardComponent"), true, "static app.js reads the feedback card component boundary");
@@ -534,6 +563,10 @@ async function exerciseServerCharacterization() {
     const projectBriefServiceJs = await requestText(port, "/src/features/project/services/project-brief-service.js");
     assert.strictEqual(projectBriefServiceJs.statusCode, 200, "project brief service script is served");
     assert.strictEqual(projectBriefServiceJs.body.includes("createPersoracleProjectBriefService"), true, "project brief service script exports the project brief service factory");
+
+    const personasPageJs = await requestText(port, "/src/features/personas/pages/personas-page.js");
+    assert.strictEqual(personasPageJs.statusCode, 200, "personas page script is served");
+    assert.strictEqual(personasPageJs.body.includes("createPersoraclePersonasPage"), true, "personas page script exports the personas page factory");
 
     const personaCardComponentJs = await requestText(port, "/src/features/personas/components/persona-card.js");
     assert.strictEqual(personaCardComponentJs.statusCode, 200, "persona card component script is served");
@@ -586,6 +619,7 @@ async function main() {
   syntaxCheck(PROJECT_CARD_COMPONENT_PATH);
   syntaxCheck(WORKSPACE_PAGE_PATH);
   syntaxCheck(PROJECT_BRIEF_SERVICE_PATH);
+  syntaxCheck(PERSONAS_PAGE_PATH);
   syntaxCheck(PERSONA_CARD_COMPONENT_PATH);
   syntaxCheck(PERSONA_RECOMMENDATION_SERVICE_PATH);
   syntaxCheck(FEEDBACK_CARD_COMPONENT_PATH);
