@@ -20,6 +20,7 @@ const PERSONA_STATE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "s
 const PERSONAS_PAGE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "pages", "personas-page.js");
 const PERSONA_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "personas", "components", "persona-card.js");
 const PERSONA_RECOMMENDATION_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "services", "persona-recommendation-service.js");
+const PERSONA_DETAIL_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "services", "persona-detail-service.js");
 const RESULTS_PAGE_PATH = path.join(MVP_ROOT, "src", "features", "results", "pages", "results-page.js");
 const FEEDBACK_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "results", "components", "feedback-card.js");
 const FEEDBACK_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "results", "services", "feedback-service.js");
@@ -94,6 +95,7 @@ async function exerciseAppCharacterization() {
   const personasPageCode = fs.readFileSync(PERSONAS_PAGE_PATH, "utf8");
   const personaCardComponentCode = fs.readFileSync(PERSONA_CARD_COMPONENT_PATH, "utf8");
   const personaRecommendationServiceCode = fs.readFileSync(PERSONA_RECOMMENDATION_SERVICE_PATH, "utf8");
+  const personaDetailServiceCode = fs.readFileSync(PERSONA_DETAIL_SERVICE_PATH, "utf8");
   const resultsPageCode = fs.readFileSync(RESULTS_PAGE_PATH, "utf8");
   const feedbackCardComponentCode = fs.readFileSync(FEEDBACK_CARD_COMPONENT_PATH, "utf8");
   const feedbackServiceCode = fs.readFileSync(FEEDBACK_SERVICE_PATH, "utf8");
@@ -156,6 +158,7 @@ ${personaStateCode}
 ${personasPageCode}
 ${personaCardComponentCode}
 ${personaRecommendationServiceCode}
+${personaDetailServiceCode}
 ${resultsPageCode}
 ${feedbackCardComponentCode}
 ${feedbackServiceCode}
@@ -369,6 +372,11 @@ ${appCode}
     "persona recommendation service request fallback keeps the same normalized fallback recommendation contract when AI is unavailable"
   );
   assert.strictEqual(requestedRecommendation.aiResult, null, "persona recommendation service request keeps a null AI result when the local API is unavailable");
+  const detailProject = createProject({ id: "detail-project" });
+  detailProject.selectedPersonaIds = ["PP-020"];
+  applyRecommendedPersonaDetails(detailProject, ["PP-020"], null);
+  assert.strictEqual(typeof detailProject.personaPatches["PP-020"], "string", "persona detail service still generates a deterministic local detail patch");
+  assert.strictEqual(detailProject.personaPatchMeta["PP-020"].source, "local_auto", "persona detail service still records local auto patch metadata");
   const personaCardHtml = renderPersonaCard(getPersonaById("PP-020", blank), "recommended");
   assert.strictEqual(personaCardHtml.includes("persona-card"), true, "persona card rendering keeps the persona card class");
   assert.strictEqual(personaCardHtml.includes('data-action="toggle"'), true, "persona card rendering keeps the toggle action button");
@@ -618,6 +626,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes("./src/features/personas/pages/personas-page.js"), true, "home page loads the personas page script");
     assert.strictEqual(home.body.includes("./src/features/personas/components/persona-card.js"), true, "home page loads the persona card component script");
     assert.strictEqual(home.body.includes("./src/features/personas/services/persona-recommendation-service.js"), true, "home page loads the persona recommendation service script");
+    assert.strictEqual(home.body.includes("./src/features/personas/services/persona-detail-service.js"), true, "home page loads the persona detail service script");
     assert.strictEqual(home.body.includes("./src/features/results/pages/results-page.js"), true, "home page loads the results page script");
     assert.strictEqual(home.body.includes("./src/features/results/components/feedback-card.js"), true, "home page loads the feedback card component script");
     assert.strictEqual(home.body.includes("./src/features/results/services/feedback-service.js"), true, "home page loads the feedback service script");
@@ -698,6 +707,9 @@ async function exerciseServerCharacterization() {
     const personaRecommendationServiceJs = await requestText(port, "/src/features/personas/services/persona-recommendation-service.js");
     assert.strictEqual(personaRecommendationServiceJs.statusCode, 200, "persona recommendation service script is served");
     assert.strictEqual(personaRecommendationServiceJs.body.includes("createPersoraclePersonaRecommendationService"), true, "persona recommendation service script exports the persona recommendation service factory");
+    const personaDetailServiceJs = await requestText(port, "/src/features/personas/services/persona-detail-service.js");
+    assert.strictEqual(personaDetailServiceJs.statusCode, 200, "persona detail service script is served");
+    assert.strictEqual(personaDetailServiceJs.body.includes("createPersoraclePersonaDetailService"), true, "persona detail service script exports the persona detail service factory");
 
     const resultsPageJs = await requestText(port, "/src/features/results/pages/results-page.js");
     assert.strictEqual(resultsPageJs.statusCode, 200, "results page script is served");
@@ -754,6 +766,7 @@ async function main() {
   syntaxCheck(PERSONAS_PAGE_PATH);
   syntaxCheck(PERSONA_CARD_COMPONENT_PATH);
   syntaxCheck(PERSONA_RECOMMENDATION_SERVICE_PATH);
+  syntaxCheck(PERSONA_DETAIL_SERVICE_PATH);
   syntaxCheck(RESULTS_PAGE_PATH);
   syntaxCheck(FEEDBACK_CARD_COMPONENT_PATH);
   syntaxCheck(FEEDBACK_SERVICE_PATH);

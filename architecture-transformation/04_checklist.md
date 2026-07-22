@@ -293,6 +293,16 @@ After every completed loop, the agent MUST append a new record to this section a
 - [x] Phase Report checklist completed.
 - [x] Next Phase checklist completed with `Phase 8: Persona Detail Service Boundary` selected next.
 
+### Loop Record: 2026-07-22 / `Phase 8: Persona Detail Service Boundary`
+
+- [x] Planning checklist completed for `Phase 8: Frontend API Client and Service Boundary`, scoped to persona detail enrichment, low-quality auto-detail filtering, and patch metadata ownership only.
+- [x] Implementation checklist completed without feature, UX, API response, prompt, CSS class, DOM structure, or localStorage changes.
+- [x] Validation checklist completed with `node MVP_v1\tests\characterization.test.js`, `node --check MVP_v1\app.js`, `node --check MVP_v1\server.js`, `node --check MVP_v1\src\features\personas\services\persona-detail-service.js`, `node --check MVP_v1\tests\characterization.test.js`, full `MVP_v1/**/*.js` syntax checks, `git diff --check`, plus a persona-detail-service equivalence probe confirming local detail generation still picks the space-rental detail path and writes the same `local_auto` patch metadata.
+- [x] Architecture Review checklist completed with persona detail patch application, low-quality suggestion filtering, and project-kind routing moved from `MVP_v1/app.js` into `MVP_v1\src\features\personas\services\persona-detail-service.js`, while `app.js` retained only the reusable text-template builders still needed by the current runtime.
+- [x] Commit Readiness checklist completed and ready to commit as `refactor: extract persona detail service`.
+- [x] Phase Report checklist completed.
+- [x] Next Phase checklist completed with `Phase 10: Shared UI Component Boundary` selected next.
+
 ## 1. Planning Checklist
 
 - [ ] Read `architecture-transformation/00_master_plan.md`.

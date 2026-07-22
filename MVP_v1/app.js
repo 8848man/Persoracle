@@ -90,6 +90,12 @@ const personaRecommendationService = window.createPersoraclePersonaRecommendatio
   hashString,
   estimateProjectCompleteness
 });
+const personaDetailService = window.createPersoraclePersonaDetailService({
+  getLibrary,
+  getPersonaById,
+  buildPersonaInstanceSpaceRentalDetail,
+  buildPersonaInstanceGeneralDetail
+});
 const feedbackService = window.createPersoracleFeedbackService({
   t,
   currentLang,
@@ -1095,133 +1101,7 @@ function normalizeRecommendedPersonaIds(input, fallbackIds, project, rotation = 
 }
 
 function applyRecommendedPersonaDetails(project, ids, aiResult) {
-  if (!project.personaPatches) project.personaPatches = {};
-  if (!project.personaPatchMeta) project.personaPatchMeta = {};
-  const suggestions = normalizeDetailedInfoSuggestions(aiResult);
-  ids.forEach((id) => {
-    const current = String(project.personaPatches[id] || "").trim();
-    if (current && !shouldReplacePersonaDetail(project, id, current)) return;
-    const persona = getPersonaById(id);
-    const suggested = suggestions.get(id) || buildLocalDetailedInfoSuggestion(persona, project);
-    if (suggested) {
-      project.personaPatches[id] = suggested;
-      project.personaPatchMeta[id] = {
-        source: suggestions.has(id) ? "gemini_auto" : "local_auto",
-        generatedAt: new Date().toISOString()
-      };
-    }
-  });
-}
-
-function shouldReplacePersonaDetail(project, id, current) {
-  const meta = project.personaPatchMeta && project.personaPatchMeta[id];
-  if (meta && String(meta.source || "").includes("auto")) return true;
-  return isLegacyAutoPersonaDetail(current);
-}
-
-function isLegacyAutoPersonaDetail(value) {
-  const text = String(value || "").trim();
-  if (!text) return false;
-  return (text.includes(" evaluating ") && text.includes("Needs proof")) ||
-    (text.includes(" 입장에서 ") && text.includes("검토합니다") && text.includes("근거가 필요합니다"));
-}
-
-function normalizeDetailedInfoSuggestions(input) {
-  const validIds = new Set(getLibrary().map((persona) => persona.id));
-  const map = new Map();
-  const rows = Array.isArray(input && input.detailedInfoSuggestions) ? input.detailedInfoSuggestions : [];
-  rows.forEach((row) => {
-    const personaId = String(row && row.personaId || "").trim();
-    const detailedInfo = String(row && row.detailedInfo || "").trim();
-    if (validIds.has(personaId) && detailedInfo && !isLowQualityAutoDetail(detailedInfo)) map.set(personaId, detailedInfo);
-  });
-  return map;
-}
-
-function isLowQualityAutoDetail(value) {
-  const text = String(value || "").trim();
-  return isLegacyAutoPersonaDetail(text) ||
-    text.includes("검토합니다") ||
-    text.includes("근거가 필요합니다") ||
-    text.includes(" evaluating ") ||
-    text.includes("Needs proof");
-}
-
-function buildLocalDetailedInfoSuggestion(persona, project) {
-  if (!persona) return "";
-  const projectKind = inferProjectKind(project);
-  if (projectKind === "space_rental") return buildPersonaInstanceSpaceRentalDetail(persona, project);
-  return buildPersonaInstanceGeneralDetail(persona, project);
-}
-
-function inferProjectKind(project) {
-  const text = [
-    project.name,
-    project.audience,
-    project.problem,
-    project.solution,
-    project.alternative,
-    project.narrative,
-    project.summary && project.summary.oneLine,
-    project.summary && project.summary.solution
-  ].join(" ").toLowerCase();
-  const readableSpaceKeywords = ["space", "venue", "room", "rental", "rent", "booking", "reservation", "studio", "practice room", "공간", "대여", "대관", "예약", "연습실", "합주실", "스튜디오", "파티룸", "공유공간"];
-  if (readableSpaceKeywords.some((keyword) => text.includes(keyword))) return "space_rental";
-  const spaceKeywords = ["space", "venue", "room", "rental", "rent", "booking", "공간", "대여", "대관", "예약", "연습실", "합주실", "스튜디오", "파티룸"];
-  if (spaceKeywords.some((keyword) => text.includes(keyword))) return "space_rental";
-  return "general";
-}
-
-function buildSpaceRentalDetail(persona) {
-  const lang = currentLang();
-  const personaText = [
-    persona.id,
-    persona.name,
-    persona.context,
-    persona.summary,
-    persona.goal,
-    persona.pain,
-    ...(persona.tags || [])
-  ].join(" ").toLowerCase();
-
-  const has = (...keywords) => keywords.some((keyword) => personaText.includes(keyword));
-  if (has("legal", "counsel", "privacy", "compliance", "procurement", "enterprise")) {
-    return lang === "ko"
-      ? "기업 행사나 촬영 공간을 대관하기 전에 계약 조건, 책임 범위, 개인정보 처리, 취소 규정을 검토하는 사내 법무/조달 담당자."
-      : "In-house legal or procurement lead reviewing venue rental contracts, liability, data handling, cancellation terms, and vendor risk before a company event or shoot.";
-  }
-  if (has("indie", "founder", "startup", "creator", "streamer", "game", "content")) {
-    return lang === "ko"
-      ? "사이드 프로젝트를 운영하면서 주말에는 밴드 리더로 합주 공간을 찾는 사용자. 저렴하고 바로 예약 가능한 연습실과 장비 정보를 중요하게 봅니다."
-      : "Side-project builder who also leads a weekend band and needs affordable rehearsal space with clear equipment, availability, and instant booking.";
-  }
-  if (has("student", "teen", "education", "teacher", "learner")) {
-    return lang === "ko"
-      ? "동아리 모임, 스터디, 발표 연습을 위한 공간을 예산 안에서 찾는 사용자. 위치, 가격, 예약 규칙이 단순해야 안심합니다."
-      : "Budget-conscious user looking for club, study, or presentation-practice space where location, price, and booking rules are easy to understand.";
-  }
-  if (has("smb", "owner", "restaurant", "retail", "salon", "local", "hospitality", "fitness", "real estate")) {
-    return lang === "ko"
-      ? "영업 외 시간의 매장, 스튜디오, 살롱, 운동 공간을 단기 대여 수익으로 연결하고 싶은 공간 소유자. 파손, 노쇼, 정산 리스크를 걱정합니다."
-      : "Local space owner who wants to earn from an unused shop, studio, salon, or class space during off-hours while managing damage, no-show, and payout risk.";
-  }
-  if (has("operations", "manager", "warehouse", "support", "admin")) {
-    return lang === "ko"
-      ? "팀 워크숍이나 교육 장소를 반복적으로 예약해야 하는 운영 담당자. 접근성, 수용 인원, 이용 규칙, 현장 지원 여부를 빠르게 비교해야 합니다."
-      : "Operations owner repeatedly booking workshop or training venues and comparing accessibility, capacity, rules, and on-site support quickly.";
-  }
-  return lang === "ko"
-    ? `${persona.context || persona.name}로서 모임, 촬영, 워크숍, 연습에 맞는 검증된 공간을 찾는 사용자. 가격, 위치, 이용 조건이 명확해야 전환합니다.`
-    : `${persona.context || persona.name} looking for a vetted space for a meetup, shoot, workshop, or practice session where price, location, and usage rules are clear.`;
-}
-
-function buildGeneralPersonaDetail(persona, project) {
-  const summary = getSummaryView(project);
-  const projectLabel = compactLine((summary && summary.solution) || project.name || project.problem || t("project.untitled"));
-  if (currentLang() === "ko") {
-    return `${persona.context || persona.name}로서 ${projectLabel}을 실제 업무나 생활 흐름에 적용해보려는 사용자. ${compactLine(persona.pain || persona.summary)} 문제가 줄어드는지 구체적 사례로 확인하려 합니다.`;
-  }
-  return `${persona.context || persona.name} trying to place ${projectLabel} into a real work or life routine, looking for concrete proof that it reduces ${compactLine(persona.pain || persona.summary)}.`;
+  personaDetailService.applyRecommendedPersonaDetails(project, ids, aiResult);
 }
 
 function buildPersonaInstanceSpaceRentalDetail(persona, project) {
