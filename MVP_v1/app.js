@@ -53,6 +53,15 @@ const projectBriefService = window.createPersoracleProjectBriefService({
   exampleBriefs: EXAMPLE_BRIEFS,
   isDefaultProjectName
 });
+const personaRecommendationService = window.createPersoraclePersonaRecommendationService({
+  getLibrary,
+  ensurePersonaInstances,
+  touchProject: (project) => {
+    projectStore.touchProject(project);
+  },
+  diversifyPersonaIds,
+  recommendForProject
+});
 const summaryService = window.createPersoracleSummaryService({
   t,
   currentLang,
@@ -1195,52 +1204,23 @@ async function refreshRecommendationsWithAi(project, selectIfEmpty) {
 }
 
 function getLocalRecommendedPersonaIds(project, rotation = Number(project.recommendationRefreshCount) || 0) {
-  return recommendForProject(project, rotation).slice(0, 5).map((persona) => persona.id);
+  return personaRecommendationService.getLocalRecommendedPersonaIds(project, rotation);
 }
 
 function applyRecommendedPersonaIds(project, ids, selectIfEmpty) {
-  project.recommendedPersonaIds = ids;
-  ensurePersonaInstances(project, ids);
-  if (selectIfEmpty || project.selectedPersonaIds.length === 0) {
-    project.selectedPersonaIds = [...ids];
-  }
-  syncRecommendedWithSelection(project);
-  projectStore.touchProject(project);
+  personaRecommendationService.applyRecommendedPersonaIds(project, ids, selectIfEmpty);
 }
 
 function syncRecommendedWithSelection(project, focusedId = "") {
-  if (!project) return;
-  const validIds = new Set(getLibrary(project).map((persona) => persona.id));
-  const selectedIds = normalizePersonaIdList(project.selectedPersonaIds, validIds);
-  const recommendedIds = normalizePersonaIdList(project.recommendedPersonaIds, validIds);
-  const nextIds = [];
-  const add = (id) => {
-    if (validIds.has(id) && !nextIds.includes(id) && nextIds.length < 5) nextIds.push(id);
-  };
-  if (selectedIds.includes(focusedId)) add(focusedId);
-  selectedIds.forEach(add);
-  recommendedIds.forEach(add);
-  project.selectedPersonaIds = selectedIds.slice(0, 5);
-  project.recommendedPersonaIds = nextIds;
-  ensurePersonaInstances(project, nextIds);
+  personaRecommendationService.syncRecommendedWithSelection(project, focusedId);
 }
 
 function normalizePersonaIdList(ids, validIds) {
-  return (Array.isArray(ids) ? ids : [])
-    .map((id) => String(id || "").trim())
-    .filter((id, index, list) => validIds.has(id) && list.indexOf(id) === index);
+  return personaRecommendationService.normalizePersonaIdList(ids, validIds);
 }
 
 function normalizeRecommendedPersonaIds(input, fallbackIds, project, rotation = 0) {
-  const validIds = new Set(getLibrary(project).map((persona) => persona.id));
-  const rawIds = Array.isArray(input && input.personaIds) ? input.personaIds : [];
-  const ids = rawIds
-    .map((id) => String(id || "").trim())
-    .filter((id, index, list) => validIds.has(id) && list.indexOf(id) === index);
-  fallbackIds.forEach((id) => {
-    if (ids.length < 5 && validIds.has(id) && !ids.includes(id)) ids.push(id);
-  });
-  return diversifyPersonaIds(ids, fallbackIds, project, rotation).slice(0, 5);
+  return personaRecommendationService.normalizeRecommendedPersonaIds(input, fallbackIds, project, rotation);
 }
 
 function applyRecommendedPersonaDetails(project, ids, aiResult) {
