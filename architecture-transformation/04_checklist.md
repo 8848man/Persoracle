@@ -203,6 +203,16 @@ After every completed loop, the agent MUST append a new record to this section a
 - [x] Phase Report checklist completed.
 - [x] Next Phase checklist completed with project/workspace page rendering, persona-detail enrichment, and interview fallback reply boundaries identified next.
 
+### Loop Record: 2026-07-22 / `Phase 9: Project/Workspace Page Boundary`
+
+- [x] Planning checklist completed for `Phase 9: Frontend Feature Page Boundaries`, using `architecture-transformation/06_recovery_status.md` to realign the actual phase state before implementation.
+- [x] Implementation checklist completed without feature, UX, API response, prompt, CSS class, DOM structure, or localStorage changes.
+- [x] Validation checklist completed with `node MVP_v1\tests\characterization.test.js`, `node --check MVP_v1\app.js`, `node --check MVP_v1\server.js`, `node --check MVP_v1\src\features\project\pages\workspace-page.js`, `node --check MVP_v1\tests\characterization.test.js`, full `MVP_v1/**/*.js` syntax checks, `git diff --check`, characterization static/runtime probes for `/`, `/app.js`, and `/src/features/project/pages/workspace-page.js`, plus a workspace-page equivalence probe confirming `renderWorkspace` and `renderProjectChrome` outputs remain aligned with `HEAD:MVP_v1/app.js` after normalizing generated project IDs.
+- [x] Architecture Review checklist completed with project/workspace page view shaping moved from `MVP_v1/app.js` into `MVP_v1/src/features/project/pages/workspace-page.js`, while `app.js` retained DOM mounting and higher-level workflow orchestration only.
+- [x] Commit Readiness checklist completed and committed as the current `HEAD` for `refactor: extract workspace page boundary`.
+- [x] Phase Report checklist completed.
+- [x] Next Phase checklist completed with `Phase 9: Summary Page Boundary` selected next from `architecture-transformation/06_recovery_status.md`.
+
 ## 1. Planning Checklist
 
 - [ ] Read `architecture-transformation/00_master_plan.md`.

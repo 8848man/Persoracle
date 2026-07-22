@@ -14,6 +14,7 @@ const SHARED_STATE_PATH = path.join(MVP_ROOT, "src", "shared", "state", "app-sto
 const UI_STATE_PATH = path.join(MVP_ROOT, "src", "shared", "state", "ui-store.js");
 const PROJECT_STATE_PATH = path.join(MVP_ROOT, "src", "features", "project", "state", "project-store.js");
 const PROJECT_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "project", "components", "project-card.js");
+const WORKSPACE_PAGE_PATH = path.join(MVP_ROOT, "src", "features", "project", "pages", "workspace-page.js");
 const PROJECT_BRIEF_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "project", "services", "project-brief-service.js");
 const PERSONA_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "personas", "components", "persona-card.js");
 const PERSONA_RECOMMENDATION_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "services", "persona-recommendation-service.js");
@@ -82,6 +83,7 @@ async function exerciseAppCharacterization() {
   const uiStateCode = fs.readFileSync(UI_STATE_PATH, "utf8");
   const projectStateCode = fs.readFileSync(PROJECT_STATE_PATH, "utf8");
   const projectCardComponentCode = fs.readFileSync(PROJECT_CARD_COMPONENT_PATH, "utf8");
+  const workspacePageCode = fs.readFileSync(WORKSPACE_PAGE_PATH, "utf8");
   const projectBriefServiceCode = fs.readFileSync(PROJECT_BRIEF_SERVICE_PATH, "utf8");
   const personaCardComponentCode = fs.readFileSync(PERSONA_CARD_COMPONENT_PATH, "utf8");
   const personaRecommendationServiceCode = fs.readFileSync(PERSONA_RECOMMENDATION_SERVICE_PATH, "utf8");
@@ -136,6 +138,7 @@ ${sharedStateCode}
 ${uiStateCode}
 ${projectStateCode}
 ${projectCardComponentCode}
+${workspacePageCode}
 ${projectBriefServiceCode}
 ${personaCardComponentCode}
 ${personaRecommendationServiceCode}
@@ -156,10 +159,16 @@ ${appCode}
   els.libraryDialog = { open: false };
   els.customDialog = { open: false };
   els.interviewDialog = { open: false };
+  els.projectList = new FakeNode();
+  els.activeProjectName = new FakeNode();
+  els.workspaceSelected = new FakeNode();
+  els.workspaceSignal = new FakeNode();
+  els.projectShellTitle = new FakeNode();
+  els.projectSignal = new FakeNode();
+  els.projectSelected = new FakeNode();
+  els.projectInsightCount = new FakeNode();
 
   renderPersonas = () => {};
-  renderProjectChrome = () => {};
-  renderWorkspace = () => {};
   renderInputMode = () => {};
 
   const blank = createProject();
@@ -195,6 +204,21 @@ ${appCode}
   const projectCardHtml = renderProjectCard(workspaceProject, workspaceProject.id);
   assert.strictEqual(projectCardHtml.includes("project-card"), true, "project card rendering keeps the project card class");
   assert.strictEqual(projectCardHtml.includes('data-open-project="'), true, "project card rendering keeps the open-project action");
+  const workspaceView = projectWorkspacePage.renderWorkspacePage([workspaceProject], workspaceProject.id, workspaceProject);
+  assert.strictEqual(workspaceView.projectListHtml.includes("project-card"), true, "workspace page rendering keeps project cards");
+  assert.strictEqual(workspaceView.activeProjectName, "Signal Lab", "workspace page rendering preserves the active project title");
+  const projectChrome = projectWorkspacePage.renderProjectChrome(workspaceProject);
+  assert.strictEqual(projectChrome.title, "Signal Lab", "project chrome rendering preserves the project title");
+  assert.strictEqual(projectChrome.selected, "2", "project chrome rendering preserves selected persona counts");
+  state.projects = [workspaceProject];
+  state.activeProjectId = workspaceProject.id;
+  renderWorkspace();
+  renderProjectChrome();
+  assert.strictEqual(els.projectList.innerHTML.includes("project-card"), true, "workspace DOM rendering still mounts project cards");
+  assert.strictEqual(els.activeProjectName.textContent, "Signal Lab", "workspace DOM rendering still exposes the active project title");
+  assert.strictEqual(els.projectSelected.textContent, "2", "project chrome DOM rendering still exposes selected persona counts");
+  state.projects = [blank];
+  state.activeProjectId = blank.id;
   assert.strictEqual(countFilledBriefFields(blank), 2, "filled brief fields are counted consistently");
   assert.deepStrictEqual(
     getMissingBriefFields(blank),
@@ -440,6 +464,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes("./src/shared/state/ui-store.js"), true, "home page loads the UI state script");
     assert.strictEqual(home.body.includes("./src/features/project/state/project-store.js"), true, "home page loads the project state script");
     assert.strictEqual(home.body.includes("./src/features/project/components/project-card.js"), true, "home page loads the project card component script");
+    assert.strictEqual(home.body.includes("./src/features/project/pages/workspace-page.js"), true, "home page loads the workspace page script");
     assert.strictEqual(home.body.includes("./src/features/project/services/project-brief-service.js"), true, "home page loads the project brief service script");
     assert.strictEqual(home.body.includes("./src/features/personas/components/persona-card.js"), true, "home page loads the persona card component script");
     assert.strictEqual(home.body.includes("./src/features/personas/services/persona-recommendation-service.js"), true, "home page loads the persona recommendation service script");
@@ -454,6 +479,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(appJs.statusCode, 200, "static app.js is served");
     assert.strictEqual(appJs.body.includes("window.createPersoracleApiClient"), true, "static app.js reads the shared API client boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleProjectCardComponent"), true, "static app.js reads the project card component boundary");
+    assert.strictEqual(appJs.body.includes("window.createPersoracleProjectWorkspacePage"), true, "static app.js reads the workspace page boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleProjectBriefService"), true, "static app.js reads the project brief service boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoraclePersonaCardComponent"), true, "static app.js reads the persona card component boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoraclePersonaRecommendationService"), true, "static app.js reads the persona recommendation service boundary");
@@ -490,6 +516,10 @@ async function exerciseServerCharacterization() {
     const projectCardComponentJs = await requestText(port, "/src/features/project/components/project-card.js");
     assert.strictEqual(projectCardComponentJs.statusCode, 200, "project card component script is served");
     assert.strictEqual(projectCardComponentJs.body.includes("createPersoracleProjectCardComponent"), true, "project card component script exports the project card component factory");
+
+    const workspacePageJs = await requestText(port, "/src/features/project/pages/workspace-page.js");
+    assert.strictEqual(workspacePageJs.statusCode, 200, "workspace page script is served");
+    assert.strictEqual(workspacePageJs.body.includes("createPersoracleProjectWorkspacePage"), true, "workspace page script exports the workspace page factory");
 
     const projectBriefServiceJs = await requestText(port, "/src/features/project/services/project-brief-service.js");
     assert.strictEqual(projectBriefServiceJs.statusCode, 200, "project brief service script is served");
@@ -540,6 +570,7 @@ async function main() {
   syntaxCheck(UI_STATE_PATH);
   syntaxCheck(PROJECT_STATE_PATH);
   syntaxCheck(PROJECT_CARD_COMPONENT_PATH);
+  syntaxCheck(WORKSPACE_PAGE_PATH);
   syntaxCheck(PROJECT_BRIEF_SERVICE_PATH);
   syntaxCheck(PERSONA_CARD_COMPONENT_PATH);
   syntaxCheck(PERSONA_RECOMMENDATION_SERVICE_PATH);

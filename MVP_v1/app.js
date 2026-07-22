@@ -56,6 +56,11 @@ const projectCardComponent = window.createPersoracleProjectCardComponent({
   averageSignal,
   estimateProjectCompleteness
 });
+const projectWorkspacePage = window.createPersoracleProjectWorkspacePage({
+  t,
+  renderProjectCard,
+  getProjectSignal
+});
 const projectBriefService = window.createPersoracleProjectBriefService({
   t,
   currentLang,
@@ -855,10 +860,11 @@ function getMissingBriefFields(project) {
 
 function renderWorkspace() {
   const activeProject = getActiveProject();
-  els.projectList.innerHTML = state.projects.map((project) => renderProjectCard(project, state.activeProjectId)).join("");
-  els.activeProjectName.textContent = activeProject.name || t("project.untitled");
-  els.workspaceSelected.textContent = String(activeProject.selectedPersonaIds.length);
-  els.workspaceSignal.textContent = String(getProjectSignal(activeProject));
+  const rendered = projectWorkspacePage.renderWorkspacePage(state.projects, state.activeProjectId, activeProject);
+  els.projectList.innerHTML = rendered.projectListHtml;
+  els.activeProjectName.textContent = rendered.activeProjectName;
+  els.workspaceSelected.textContent = rendered.workspaceSelected;
+  els.workspaceSignal.textContent = rendered.workspaceSignal;
 }
 
 function renderProjectCard(project, activeProjectId) {
@@ -867,10 +873,11 @@ function renderProjectCard(project, activeProjectId) {
 
 function renderProjectChrome() {
   const project = getActiveProject();
-  els.projectShellTitle.textContent = project.name || t("project.untitled");
-  els.projectSignal.textContent = String(getProjectSignal(project));
-  els.projectSelected.textContent = String(project.selectedPersonaIds.length);
-  els.projectInsightCount.textContent = String(project.insights.length);
+  const rendered = projectWorkspacePage.renderProjectChrome(project);
+  els.projectShellTitle.textContent = rendered.title;
+  els.projectSignal.textContent = rendered.signal;
+  els.projectSelected.textContent = rendered.selected;
+  els.projectInsightCount.textContent = rendered.insightCount;
 }
 
 function renderSummary() {
