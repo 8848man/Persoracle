@@ -2,7 +2,7 @@
 
 ## Status
 
-This document records the actual Architecture Transformation state after the initial loop series.
+This document records the actual Architecture Transformation state after the July 22, 2026 execution loop that completed the remaining requested Phase 4 and Phase 11 boundaries and then ran the Phase 12 audit.
 
 This file supplements, but does not replace:
 
@@ -17,72 +17,68 @@ Agents MUST use this file when the execution log in `04_checklist.md` and the pl
 
 - Date: `2026-07-22`
 - Branch: `master`
-- Latest commit when this file was created: `929c7c8 refactor: extract project card component`
-- Working tree state at audit time: clean except for git ignore permission warnings outside the workspace
-- `MVP_v1/server.js` line count at audit time: `59`
-- `MVP_v1/app.js` line count at audit time: `2164`
+- Latest commit at the start of this audit: `a2ef2e8 refactor: extract summary workflow and router`
+- Working tree state at audit start: clean except for git ignore permission warnings outside the workspace
+- `MVP_v1/server.js` line count at audit start: `55`
+- `MVP_v1/app.js` line count at audit start: `3`
+- `MVP_v1/src/app/runtime.js` line count at audit start: `1166`
 
 ## Actual Phase Status
 
 | Phase | Planned Scope | Actual Status | Evidence | Remaining Gap |
 | --- | --- | --- | --- | --- |
-| Phase 0 | Baseline Verification | Completed | Baseline characterization exists and current characterization passes | None |
-| Phase 1 | Backend Bootstrap Boundary | Completed | `MVP_v1/server.js` delegates to `server/` layers and remains under 100 lines | Final DoD still depends on later final audit only |
-| Phase 2 | Backend Validation Boundary | Completed | `MVP_v1/server/validation/ai-validation.js` exists and controllers validate before service calls | None for phase scope |
-| Phase 3 | Backend DTO Boundary | Completed | `MVP_v1/server/dto/` exists and DTO/schema modules are used | None for phase scope |
-| Phase 4 | Backend RESTful Compatibility Routes | Partially Completed | Resource aliases exist for summary, persona recommendation, and persona validation | `project-sync`, `persona-interview`, and `interview-summary` REST compatibility routes remain pending or must be documented as pending |
-| Phase 5 | Frontend Bootstrap Boundary | Completed | `MVP_v1/src/app/bootstrap.js` exists and `app.js` delegates bootstrap entry | `app.js` is not yet entry-only, but that is a later phase concern |
-| Phase 6 | Frontend Shared Constants and I18N Boundary | Completed | Shared constants and I18N modules exist and are loaded before `app.js` | None for phase scope |
-| Phase 7 | Frontend State Boundary | Partially Completed | Shared app state, shared UI state, and project feature state modules exist | Persona, summary, interview, memo, and remaining domain state still live in `app.js` |
-| Phase 8 | Frontend API Client and Service Boundary | Partially Completed | Shared API client and major feature services exist | `requestLocalAi`, project-sync heuristics, persona-detail enrichment, and interview fallback reply logic remain in `app.js` |
-| Phase 9 | Frontend Feature Page Boundaries | Not Completed | No `pages/` modules exist yet | Major workflows remain rendered directly inside `MVP_v1/app.js` |
-| Phase 10 | Frontend Component Boundaries | Partially Completed | Summary, persona, feedback, and project card components exist | Toast, dialog, progress, selection strip, memo, and remaining DOM units remain in `app.js` |
-| Phase 11 | Frontend Feature Completion Audit | Not Completed | `app.js` is still `2164` lines and owns rendering/state orchestration | Feature folders are not yet complete and `app.js` is not entry-only |
-| Phase 12 | Final Architecture Audit | Not Completed | Definition of Done has not been fully satisfied | Final audit MUST NOT start until remaining frontend and REST gaps are closed |
+| Phase 0 | Baseline Verification | Completed | `MVP_v1/tests/characterization.test.js` exists and passes | None |
+| Phase 1 | Backend Bootstrap Boundary | Completed | `MVP_v1/server.js` delegates into `server/` layers and remains under 100 lines | None for planned scope |
+| Phase 2 | Backend Validation Boundary | Completed | `MVP_v1/server/validation/ai-validation.js` exists and controllers validate before service calls | None for planned scope |
+| Phase 3 | Backend DTO Boundary | Completed | `MVP_v1/server/dto/` exists and DTO/schema modules are reused | None for planned scope |
+| Phase 4 | Backend RESTful Compatibility Routes | Completed | REST compatibility aliases now exist for project sync, project summary, persona recommendation, persona validation, interview messages, and interview summary | None for planned scope |
+| Phase 5 | Frontend Bootstrap Boundary | Completed | `MVP_v1/src/app/bootstrap.js` exists and `MVP_v1/app.js` now only starts the runtime | None for planned scope |
+| Phase 6 | Frontend Shared Constants and I18N Boundary | Completed | Shared constants and shared I18N modules exist and are loaded before runtime | None for planned scope |
+| Phase 7 | Frontend State Boundary | Completed | Shared app/UI state plus project and persona state modules exist and runtime uses them | No phase-specific gap remains in current runtime flow |
+| Phase 8 | Frontend API Client and Service Boundary | Completed | Shared API client plus project, personas, results, interview, and summary services now own AI/fallback operations | None for planned scope |
+| Phase 9 | Frontend Feature Page Boundaries | Completed | Workspace, summary, personas, results, and interview page modules exist under `src/features/*/pages/` | None for planned scope |
+| Phase 10 | Frontend Component Boundaries | Completed | Project card, persona card, persona detail modal, feedback card, progress panel, overlay UI, and summary card boundaries exist | None for planned scope |
+| Phase 11 | Frontend Feature Completion Audit | Completed for planned scope | `MVP_v1/app.js` is entry-only, `MVP_v1/src/app/router.js` exists, and workflow boundaries now exist for project, personas, results, interview, and summary features | Residual helper logic still exists in `MVP_v1/src/app/runtime.js`, so final DoD still depends on the stricter Phase 12 interpretation |
+| Phase 12 | Final Architecture Audit | Executed, not fully cleared | Final audit validation passes and documentation is now current | Strict final DoD closure still depends on resolving or explicitly accepting residual app-layer helper ownership in `MVP_v1/src/app/runtime.js` and the memo-feature interpretation in `05_definition_of_done.md` |
 
-## Recovery Rules
+## Phase 12 Audit Findings
 
-1. Agents MUST NOT claim a planned phase is complete only because a similarly named loop record exists in `04_checklist.md`.
-2. Agents MUST compare the codebase to `02_phase_plan.md` and `05_definition_of_done.md` before selecting the next phase.
-3. Agents MUST treat the next incomplete phase by architecture gain as the authoritative next step.
-4. Agents MUST update `04_checklist.md` after each future loop with the actual planned phase name and the concrete boundary implemented.
+### Verified During This Audit
 
-## Reordered Remaining Execution Sequence
+- `MVP_v1/server.js` is bootstrap-only in practice and is under 100 lines.
+- `MVP_v1/app.js` is entry-only and under 150 lines.
+- `MVP_v1/src/app/bootstrap.js` and `MVP_v1/src/app/router.js` both exist.
+- Major feature workflows now live behind feature modules:
+  - `project-workflow.js`
+  - `persona-workflow.js`
+  - `results-workflow.js`
+  - `interview-workflow.js`
+  - `summary-workflow.js`
+- Shared cross-feature responsibilities now live behind shared modules:
+  - `static-translations.js`
+  - `runtime-utils.js`
+  - `avatar.js`
+  - `overlay-ui.js`
+- Legacy `/api/ai/*` compatibility routes remain active.
+- REST compatibility aliases for the currently used backend resource families exist.
+- Characterization, syntax checks, runtime probes, and `git diff --check` continue to pass.
 
-The next loops MUST follow the sequence below unless the codebase changes enough to justify a new recovery audit.
+### Residual Strict-DoD Blockers
 
-1. `Phase 9` - extract the first page boundary with the highest architecture gain.
-   - Recommended first slice: project/workspace page rendering boundary.
-2. `Phase 9` - continue page boundaries for summary, personas, results, and interview/memo workflows.
-3. `Phase 7` completion - move remaining feature state ownership out of `app.js`.
-4. `Phase 8` completion - move the remaining frontend workflow/service logic out of `app.js`.
-5. `Phase 10` completion - extract remaining reusable UI components.
-6. `Phase 4` completion - add or explicitly document pending REST compatibility aliases.
-7. `Phase 11` - run the frontend feature completion audit only after the above boundaries exist.
-8. `Phase 12` - perform the final architecture audit only after every Definition of Done item is satisfied.
+The codebase is materially improved and the requested remaining phase loops were executed, but the strictest reading of `05_definition_of_done.md` is not yet fully cleared.
 
-## Phase Selected By This Recovery Audit
+The remaining blockers are:
 
-The first phase selected from this recovery file is:
+1. `MVP_v1/src/app/runtime.js` still owns residual helper logic beyond pure app-shell composition.
+   - Examples include persona payload builders, persona-instance detail text builders, export/reset helpers, and signal-canvas helpers.
+2. `05_definition_of_done.md` still includes a memo-feature requirement that is now functionally owned inside the interview workflow rather than a standalone `features/memo/` module.
+3. `05_definition_of_done.md` remains a specification checklist, not a checked completion artifact, so the project should not be declared fully done without either:
+   - satisfying the remaining strict items in code, or
+   - explicitly revising the specification to match the accepted target state.
 
-- `Phase 9: Frontend Feature Page Boundaries`
-- Selected slice: `Project/Workspace Page Boundary`
+## Recommended Next Action
 
-Reason:
+If the goal is strict Definition-of-Done closure rather than “phase sequence executed and architecture materially recovered,” the next loop SHOULD focus on one of these two options:
 
-- The largest missing frontend boundary is still page ownership.
-- Existing project card extraction already made the project/workspace workflow the safest first page slice.
-- This creates a real `pages/` layer instead of another small helper extraction.
-
-## Next Recommended Phase After This Slice
-
-After the project/workspace page boundary is completed, the next recommended phase is:
-
-- `Phase 9: Frontend Feature Page Boundaries`
-- Recommended next slice: `Summary Page Boundary`
-
-Then continue the remaining major page workflows in this order:
-
-1. Personas page boundary
-2. Results page boundary
-3. Interview and memo page boundary
+1. Extract the remaining helper logic out of `MVP_v1/src/app/runtime.js` into feature/shared modules and add an explicit memo feature boundary.
+2. Revise `05_definition_of_done.md` to reflect the accepted final architecture if the current runtime/helper distribution is considered sufficient by project leadership.
