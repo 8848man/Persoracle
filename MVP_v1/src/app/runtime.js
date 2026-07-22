@@ -98,6 +98,21 @@ const projectBriefService = window.createPersoracleProjectBriefService({
   compactLine,
   requestAi: apiClient.requestAi
 });
+const projectWorkflow = window.createPersoracleProjectWorkflow({
+  document,
+  els,
+  t,
+  supportedLangs: SUPPORTED_LANGS,
+  i18n: I18N,
+  projectBriefService,
+  projectStore,
+  showToast,
+  saveState,
+  renderSummary,
+  renderWorkspace,
+  renderProjectChrome,
+  getActiveProject
+});
 const personaState = window.createPersoraclePersonaState({
   currentLang,
   hashString,
@@ -687,150 +702,55 @@ function setStep(step, shouldSave = true) {
 }
 
 function setBriefForm(project) {
-  els.projectName.value = project.name || "";
-  els.projectAudience.value = project.audience || "";
-  els.projectProblem.value = project.problem || "";
-  els.projectSolution.value = project.solution || "";
-  els.projectPricing.value = project.pricing || "";
-  els.projectAlternative.value = project.alternative || "";
-  els.projectNarrative.value = project.narrative || "";
+  projectWorkflow.setBriefForm(project);
 }
 
 function setInputMode(mode) {
-  const project = getActiveProject();
-  project.inputMode = mode === "narrative" ? "narrative" : "structured";
-  if (project.inputMode === "narrative" && !project.narrative.trim()) {
-    project.narrative = buildNarrativeFromStructured(project);
-  }
-  if (project.inputMode === "structured" && project.narrative.trim()) {
-    syncNarrativeIntoFields(false, { localOnly: true });
-  }
-  projectStore.touchProject(project);
-  saveState();
-  setBriefForm(project);
-  renderInputMode();
-  renderSummary();
-  renderWorkspace();
-  renderProjectChrome();
+  projectWorkflow.setInputMode(mode);
 }
 
 function renderInputMode() {
-  const project = getActiveProject();
-  const mode = project.inputMode === "narrative" ? "narrative" : "structured";
-  const fieldCount = countFilledBriefFields(project);
-  const missing = getMissingBriefFields(project);
-  const status = project.syncState && project.syncState.updatedAt
-    ? t("sync.quality", { count: fieldCount })
-    : t("sync.ready");
-
-  document.getElementById("defineStep").dataset.inputMode = mode;
-  els.structuredMode.classList.toggle("is-active", mode === "structured");
-  els.narrativeMode.classList.toggle("is-active", mode === "narrative");
-  els.structuredMode.setAttribute("aria-pressed", String(mode === "structured"));
-  els.narrativeMode.setAttribute("aria-pressed", String(mode === "narrative"));
-  els.inputModeCopy.textContent = mode === "narrative" ? t("define.modeCopyNarrative") : t("define.modeCopyStructured");
-  els.syncStatus.textContent = status;
-  els.syncStatus.title = missing.length ? t("sync.missing", { fields: missing.join(", ") }) : t("sync.updated");
+  projectWorkflow.renderInputMode();
 }
 
 async function syncNarrativeIntoFields(shouldToast, options = {}) {
-  const project = getActiveProject();
-  const narrative = (project.narrative || els.projectNarrative.value || "").trim();
-  if (!narrative) {
-    if (shouldToast) showToast(t("toast.noNarrative"));
-    return false;
-  }
-  const extracted = await projectBriefService.requestProjectSync(narrative, options);
-  ["audience", "problem", "solution", "pricing", "alternative"].forEach((field) => {
-    if (extracted[field]) project[field] = extracted[field];
-  });
-  project.narrative = narrative;
-  project.syncState = {
-    fieldCount: countFilledBriefFields(project),
-    missing: getMissingBriefFields(project),
-    updatedAt: new Date().toISOString()
-  };
-  projectStore.touchProject(project);
-  setBriefForm(project);
-  saveState();
-  renderInputMode();
-  renderWorkspace();
-  renderProjectChrome();
-  if (shouldToast) showToast(t("toast.synced"));
-  return true;
+  return projectWorkflow.syncNarrativeIntoFields(shouldToast, options);
 }
 
 function normalizeSyncedFields(input) {
-  return projectBriefService.normalizeSyncedFields(input);
+  return projectWorkflow.normalizeSyncedFields(input);
 }
 
 function hasSyncedField(input) {
-  return projectBriefService.hasSyncedField(input);
+  return projectWorkflow.hasSyncedField(input);
 }
 
 function buildNarrativeFromStructured(project) {
-  return projectBriefService.buildNarrativeFromStructured(project);
+  return projectWorkflow.buildNarrativeFromStructured(project);
 }
 
 function getExampleBrief() {
-  return projectBriefService.getExampleBrief();
+  return projectWorkflow.getExampleBrief();
 }
 
 function isDefaultProjectName(name) {
-  const value = String(name || "").trim();
-  if (!value) return true;
-  return SUPPORTED_LANGS.some((lang) => value === I18N[lang]["project.untitled"]);
+  return projectWorkflow.isDefaultProjectName(name);
 }
 
 function isProjectBriefEmpty(project) {
-  return projectBriefService.isProjectBriefEmpty(project);
+  return projectWorkflow.isProjectBriefEmpty(project);
 }
 
 function fillExampleBrief(shouldToast = true) {
-  const project = getActiveProject();
-  const example = getExampleBrief();
-  let changed = false;
-  const fill = (field, value) => {
-    const current = String(project[field] || "").trim();
-    const shouldReplaceDefaultTitle = field === "name" && isDefaultProjectName(project[field]);
-    if (!current || shouldReplaceDefaultTitle) {
-      project[field] = value;
-      changed = true;
-    }
-  };
-
-  fill("name", example.name);
-  fill("audience", example.audience);
-  fill("problem", example.problem);
-  fill("solution", example.solution);
-  fill("pricing", example.pricing);
-  fill("alternative", example.alternative);
-  fill("narrative", example.narrative);
-
-  if (!changed) return false;
-
-  project.syncState = {
-    fieldCount: countFilledBriefFields(project),
-    missing: getMissingBriefFields(project),
-    updatedAt: new Date().toISOString()
-  };
-  projectStore.touchProject(project);
-  setBriefForm(project);
-  saveState();
-  renderInputMode();
-  renderWorkspace();
-  renderProjectChrome();
-  renderSummary();
-  if (shouldToast) showToast(t("toast.exampleFilled"));
-  return true;
+  return projectWorkflow.fillExampleBrief(shouldToast);
 }
 
 function countFilledBriefFields(project) {
-  return projectBriefService.countFilledBriefFields(project);
+  return projectWorkflow.countFilledBriefFields(project);
 }
 
 function getMissingBriefFields(project) {
-  return projectBriefService.getMissingBriefFields(project);
+  return projectWorkflow.getMissingBriefFields(project);
 }
 
 function renderWorkspace() {

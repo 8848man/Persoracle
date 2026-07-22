@@ -21,6 +21,7 @@ const PROJECT_STATE_PATH = path.join(MVP_ROOT, "src", "features", "project", "st
 const PROJECT_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "project", "components", "project-card.js");
 const WORKSPACE_PAGE_PATH = path.join(MVP_ROOT, "src", "features", "project", "pages", "workspace-page.js");
 const PROJECT_BRIEF_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "project", "services", "project-brief-service.js");
+const PROJECT_WORKFLOW_PATH = path.join(MVP_ROOT, "src", "features", "project", "services", "project-workflow.js");
 const PERSONA_STATE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "state", "persona-state.js");
 const PERSONAS_PAGE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "pages", "personas-page.js");
 const PERSONA_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "personas", "components", "persona-card.js");
@@ -111,6 +112,7 @@ async function exerciseAppCharacterization() {
   const projectCardComponentCode = fs.readFileSync(PROJECT_CARD_COMPONENT_PATH, "utf8");
   const workspacePageCode = fs.readFileSync(WORKSPACE_PAGE_PATH, "utf8");
   const projectBriefServiceCode = fs.readFileSync(PROJECT_BRIEF_SERVICE_PATH, "utf8");
+  const projectWorkflowCode = fs.readFileSync(PROJECT_WORKFLOW_PATH, "utf8");
   const personaStateCode = fs.readFileSync(PERSONA_STATE_PATH, "utf8");
   const personasPageCode = fs.readFileSync(PERSONAS_PAGE_PATH, "utf8");
   const personaCardComponentCode = fs.readFileSync(PERSONA_CARD_COMPONENT_PATH, "utf8");
@@ -184,6 +186,7 @@ ${projectStateCode}
 ${projectCardComponentCode}
 ${workspacePageCode}
 ${projectBriefServiceCode}
+${projectWorkflowCode}
 ${personaStateCode}
 ${personasPageCode}
 ${personaCardComponentCode}
@@ -738,6 +741,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes("./src/features/project/components/project-card.js"), true, "home page loads the project card component script");
     assert.strictEqual(home.body.includes("./src/features/project/pages/workspace-page.js"), true, "home page loads the workspace page script");
     assert.strictEqual(home.body.includes("./src/features/project/services/project-brief-service.js"), true, "home page loads the project brief service script");
+    assert.strictEqual(home.body.includes("./src/features/project/services/project-workflow.js"), true, "home page loads the project workflow script");
     assert.strictEqual(home.body.includes("./src/features/personas/state/persona-state.js"), true, "home page loads the persona state script");
     assert.strictEqual(home.body.includes("./src/features/personas/pages/personas-page.js"), true, "home page loads the personas page script");
     assert.strictEqual(home.body.includes("./src/features/personas/components/persona-card.js"), true, "home page loads the persona card component script");
@@ -773,6 +777,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleProjectCardComponent"), true, "app runtime reads the project card component boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleProjectWorkspacePage"), true, "app runtime reads the workspace page boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleProjectBriefService"), true, "app runtime reads the project brief service boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoracleProjectWorkflow"), true, "app runtime reads the project workflow boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoraclePersonaState"), true, "app runtime reads the persona state boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoraclePersonasPage"), true, "app runtime reads the personas page boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoraclePersonaCardComponent"), true, "app runtime reads the persona card component boundary");
@@ -838,6 +843,10 @@ async function exerciseServerCharacterization() {
     const projectBriefServiceJs = await requestText(port, "/src/features/project/services/project-brief-service.js");
     assert.strictEqual(projectBriefServiceJs.statusCode, 200, "project brief service script is served");
     assert.strictEqual(projectBriefServiceJs.body.includes("createPersoracleProjectBriefService"), true, "project brief service script exports the project brief service factory");
+
+    const projectWorkflowJs = await requestText(port, "/src/features/project/services/project-workflow.js");
+    assert.strictEqual(projectWorkflowJs.statusCode, 200, "project workflow script is served");
+    assert.strictEqual(projectWorkflowJs.body.includes("createPersoracleProjectWorkflow"), true, "project workflow script exports the project workflow factory");
 
     const personaStateJs = await requestText(port, "/src/features/personas/state/persona-state.js");
     assert.strictEqual(personaStateJs.statusCode, 200, "persona state script is served");
@@ -932,6 +941,7 @@ async function main() {
   syntaxCheck(PROJECT_CARD_COMPONENT_PATH);
   syntaxCheck(WORKSPACE_PAGE_PATH);
   syntaxCheck(PROJECT_BRIEF_SERVICE_PATH);
+  syntaxCheck(PROJECT_WORKFLOW_PATH);
   syntaxCheck(PERSONA_STATE_PATH);
   syntaxCheck(PERSONAS_PAGE_PATH);
   syntaxCheck(PERSONA_CARD_COMPONENT_PATH);
