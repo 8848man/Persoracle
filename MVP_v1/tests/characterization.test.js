@@ -568,8 +568,19 @@ ${appCode}
 }
 
 function requestJson(port, pathname) {
+  return requestJsonRequest(port, pathname, {});
+}
+
+function requestJsonRequest(port, pathname, options) {
   return new Promise((resolve, reject) => {
-    const request = http.get({ hostname: "127.0.0.1", port, path: pathname, timeout: 2000 }, (response) => {
+    const request = http.request({
+      hostname: "127.0.0.1",
+      port,
+      path: pathname,
+      method: options && options.method ? options.method : "GET",
+      headers: options && options.headers ? options.headers : undefined,
+      timeout: 2000
+    }, (response) => {
       let body = "";
       response.setEncoding("utf8");
       response.on("data", (chunk) => {
@@ -583,6 +594,10 @@ function requestJson(port, pathname) {
         }
       });
     });
+    if (options && typeof options.body === "string") {
+      request.write(options.body);
+    }
+    request.end();
     request.on("error", reject);
     request.on("timeout", () => {
       request.destroy(new Error("request timed out"));
@@ -641,6 +656,20 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(health.body.ok, true, "health endpoint reports ok");
     assert.strictEqual(health.body.model, "gemini-2.5-flash", "health endpoint preserves default Gemini model");
     assert.strictEqual(typeof health.body.hasKey, "boolean", "health endpoint reports Gemini key availability as a boolean");
+
+    const legacyProjectSyncRoute = await requestJsonRequest(port, "/api/ai/project-sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{"
+    });
+    const restfulProjectSyncRoute = await requestJsonRequest(port, "/api/projects/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{"
+    });
+    assert.strictEqual(legacyProjectSyncRoute.statusCode, 400, "legacy project-sync route preserves invalid JSON status");
+    assert.strictEqual(restfulProjectSyncRoute.statusCode, 400, "REST project-sync alias preserves invalid JSON status");
+    assert.deepStrictEqual(restfulProjectSyncRoute.body, legacyProjectSyncRoute.body, "REST project-sync alias preserves the legacy error payload");
 
     const home = await requestText(port, "/");
     assert.strictEqual(home.statusCode, 200, "home page is served");

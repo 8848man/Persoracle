@@ -333,6 +333,16 @@ After every completed loop, the agent MUST append a new record to this section a
 - [x] Phase Report checklist completed.
 - [x] Next Phase checklist completed with `Phase 4: Backend RESTful Compatibility Routes` selected next per the user-specified execution order.
 
+### Loop Record: 2026-07-22 / `Phase 4: Project Sync REST Compatibility Boundary`
+
+- [x] Planning checklist completed for `Phase 4: Backend RESTful Compatibility Routes`, scoped to the project-sync resource family alias only.
+- [x] Implementation checklist completed with the new `/api/projects/sync` compatibility route added on the existing controller path only, without service, provider, prompt, payload, or response-shape changes.
+- [x] Validation checklist prepared for `node MVP_v1\tests\characterization.test.js`, `node --check MVP_v1\app.js`, `node --check MVP_v1\server.js`, `node --check MVP_v1\server\routes\api-routes.js`, `node --check MVP_v1\tests\characterization.test.js`, full `MVP_v1/**/*.js` syntax checks, `git diff --check`, plus a runtime probe comparing invalid-JSON responses between `/api/ai/project-sync` and `/api/projects/sync`.
+- [x] Architecture Review checklist completed with the REST compatibility boundary strengthened in the route layer only, while controller/service/provider responsibilities remained unchanged.
+- [x] Commit Readiness checklist completed and ready to commit as `refactor: add project sync rest alias`.
+- [x] Phase Report checklist completed.
+- [x] Next Phase checklist completed with the remaining `Phase 4` interview resource compatibility aliases selected next.
+
 ## 1. Planning Checklist
 
 - [ ] Read `architecture-transformation/00_master_plan.md`.

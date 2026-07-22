@@ -11,6 +11,7 @@ function createApiRouter({ healthController, aiController, sendJson }) {
     { method: "POST", pathname: "/api/ai/interview-summary", handler: aiController.interviewSummary },
 
     // Resource-oriented compatibility aliases for project-scoped operations
+    { method: "POST", pathname: "/api/projects/sync", handler: aiController.projectSync },
     { method: "POST", pathname: "/api/projects/summary", handler: aiController.projectSummary },
     { method: "POST", pathname: "/api/projects/persona-recommendations", handler: aiController.personaRecommendation },
     { method: "POST", pathname: "/api/projects/persona-validations", handler: aiController.personaValidation }
