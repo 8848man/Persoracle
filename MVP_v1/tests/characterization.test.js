@@ -24,6 +24,7 @@ const PERSONA_DETAIL_MODAL_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features
 const PERSONA_RECOMMENDATION_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "services", "persona-recommendation-service.js");
 const PERSONA_DETAIL_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "services", "persona-detail-service.js");
 const RESULTS_PAGE_PATH = path.join(MVP_ROOT, "src", "features", "results", "pages", "results-page.js");
+const PROGRESS_PANEL_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "results", "components", "progress-panel.js");
 const FEEDBACK_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "results", "components", "feedback-card.js");
 const FEEDBACK_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "results", "services", "feedback-service.js");
 const RESULT_INSIGHT_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "results", "services", "result-insight-service.js");
@@ -65,6 +66,8 @@ class FakeNode {
     this.disabled = false;
     this.attrs = {};
     this.value = "";
+    this.style = {};
+    this.closestNode = null;
   }
 
   setAttribute(key, value) {
@@ -75,6 +78,10 @@ class FakeNode {
 
   querySelector() {
     return null;
+  }
+
+  closest() {
+    return this.closestNode;
   }
 }
 
@@ -101,6 +108,7 @@ async function exerciseAppCharacterization() {
   const personaRecommendationServiceCode = fs.readFileSync(PERSONA_RECOMMENDATION_SERVICE_PATH, "utf8");
   const personaDetailServiceCode = fs.readFileSync(PERSONA_DETAIL_SERVICE_PATH, "utf8");
   const resultsPageCode = fs.readFileSync(RESULTS_PAGE_PATH, "utf8");
+  const progressPanelComponentCode = fs.readFileSync(PROGRESS_PANEL_COMPONENT_PATH, "utf8");
   const feedbackCardComponentCode = fs.readFileSync(FEEDBACK_CARD_COMPONENT_PATH, "utf8");
   const feedbackServiceCode = fs.readFileSync(FEEDBACK_SERVICE_PATH, "utf8");
   const resultInsightServiceCode = fs.readFileSync(RESULT_INSIGHT_SERVICE_PATH, "utf8");
@@ -167,6 +175,7 @@ ${personaDetailModalComponentCode}
 ${personaRecommendationServiceCode}
 ${personaDetailServiceCode}
 ${resultsPageCode}
+${progressPanelComponentCode}
 ${feedbackCardComponentCode}
 ${feedbackServiceCode}
 ${resultInsightServiceCode}
@@ -455,6 +464,18 @@ ${appCode}
   const feedbackCardHtml = renderValidationCard(normalizedFeedback[0], persona, blank);
   assert.strictEqual(feedbackCardHtml.includes("feedback-card"), true, "feedback card rendering keeps the feedback card class");
   assert.strictEqual(feedbackCardHtml.includes('data-interview-persona="PP-020"'), true, "feedback card rendering keeps the interview CTA");
+  const progressTrack = new FakeNode();
+  const progressBar = new FakeNode();
+  progressBar.closestNode = progressTrack;
+  progressPanelComponent.applyProgress({ label: "Validating", value: 62 }, {
+    progressStage: els.progressStage = new FakeNode(),
+    progressValue: els.progressValue = new FakeNode(),
+    progressBar
+  });
+  assert.strictEqual(els.progressStage.textContent, "Validating", "progress panel component keeps the progress label update");
+  assert.strictEqual(els.progressValue.textContent, "62%", "progress panel component keeps the progress value update");
+  assert.strictEqual(progressBar.style.width, "62%", "progress panel component keeps the progress bar width update");
+  assert.strictEqual(progressTrack.attrs["aria-valuenow"], "62", "progress panel component keeps the progressbar aria value update");
   assert.strictEqual(
     normalizeInterviewReply({ reply: "  Thanks for clarifying.  " }),
     "Thanks for clarifying.",
@@ -640,6 +661,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes("./src/features/personas/services/persona-recommendation-service.js"), true, "home page loads the persona recommendation service script");
     assert.strictEqual(home.body.includes("./src/features/personas/services/persona-detail-service.js"), true, "home page loads the persona detail service script");
     assert.strictEqual(home.body.includes("./src/features/results/pages/results-page.js"), true, "home page loads the results page script");
+    assert.strictEqual(home.body.includes("./src/features/results/components/progress-panel.js"), true, "home page loads the progress panel component script");
     assert.strictEqual(home.body.includes("./src/features/results/components/feedback-card.js"), true, "home page loads the feedback card component script");
     assert.strictEqual(home.body.includes("./src/features/results/services/feedback-service.js"), true, "home page loads the feedback service script");
     assert.strictEqual(home.body.includes("./src/features/results/services/result-insight-service.js"), true, "home page loads the result insight service script");
@@ -732,6 +754,9 @@ async function exerciseServerCharacterization() {
     const resultsPageJs = await requestText(port, "/src/features/results/pages/results-page.js");
     assert.strictEqual(resultsPageJs.statusCode, 200, "results page script is served");
     assert.strictEqual(resultsPageJs.body.includes("createPersoracleResultsPage"), true, "results page script exports the results page factory");
+    const progressPanelComponentJs = await requestText(port, "/src/features/results/components/progress-panel.js");
+    assert.strictEqual(progressPanelComponentJs.statusCode, 200, "progress panel component script is served");
+    assert.strictEqual(progressPanelComponentJs.body.includes("createPersoracleProgressPanelComponent"), true, "progress panel component script exports the progress panel component factory");
 
     const feedbackCardComponentJs = await requestText(port, "/src/features/results/components/feedback-card.js");
     assert.strictEqual(feedbackCardComponentJs.statusCode, 200, "feedback card component script is served");
@@ -788,6 +813,7 @@ async function main() {
   syntaxCheck(PERSONA_RECOMMENDATION_SERVICE_PATH);
   syntaxCheck(PERSONA_DETAIL_SERVICE_PATH);
   syntaxCheck(RESULTS_PAGE_PATH);
+  syntaxCheck(PROGRESS_PANEL_COMPONENT_PATH);
   syntaxCheck(FEEDBACK_CARD_COMPONENT_PATH);
   syntaxCheck(FEEDBACK_SERVICE_PATH);
   syntaxCheck(RESULT_INSIGHT_SERVICE_PATH);

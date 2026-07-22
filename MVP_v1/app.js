@@ -139,6 +139,7 @@ const resultsPage = window.createPersoracleResultsPage({
   getPersonaById,
   renderValidationCard
 });
+const progressPanelComponent = window.createPersoracleProgressPanelComponent();
 const personaCardComponent = window.createPersoraclePersonaCardComponent({
   t,
   escapeHTML,
@@ -1253,12 +1254,7 @@ async function runValidation() {
 }
 
 function updateProgress(stage) {
-  if (!stage) return;
-  els.progressStage.textContent = stage.label;
-  els.progressValue.textContent = `${stage.value}%`;
-  els.progressBar.style.width = `${stage.value}%`;
-  const track = els.progressBar.closest(".progress-track");
-  track.setAttribute("aria-valuenow", String(stage.value));
+  progressPanelComponent.applyProgress(stage, els);
 }
 
 function generateFeedback(persona, project, index) {
