@@ -10,9 +10,12 @@ const APP_PATH = path.join(MVP_ROOT, "app.js");
 const RUNTIME_PATH = path.join(MVP_ROOT, "src", "app", "runtime.js");
 const SHARED_CONSTANTS_PATH = path.join(MVP_ROOT, "src", "shared", "constants", "app-constants.js");
 const SHARED_I18N_PATH = path.join(MVP_ROOT, "src", "shared", "i18n", "messages.js");
+const STATIC_TRANSLATIONS_PATH = path.join(MVP_ROOT, "src", "shared", "i18n", "static-translations.js");
+const RUNTIME_UTILS_PATH = path.join(MVP_ROOT, "src", "shared", "utils", "runtime-utils.js");
 const API_CLIENT_PATH = path.join(MVP_ROOT, "src", "shared", "services", "api-client.js");
 const SHARED_STATE_PATH = path.join(MVP_ROOT, "src", "shared", "state", "app-store.js");
 const UI_STATE_PATH = path.join(MVP_ROOT, "src", "shared", "state", "ui-store.js");
+const AVATAR_COMPONENT_PATH = path.join(MVP_ROOT, "src", "shared", "components", "avatar.js");
 const OVERLAY_UI_PATH = path.join(MVP_ROOT, "src", "shared", "components", "overlay-ui.js");
 const PROJECT_STATE_PATH = path.join(MVP_ROOT, "src", "features", "project", "state", "project-store.js");
 const PROJECT_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "project", "components", "project-card.js");
@@ -94,9 +97,12 @@ async function exerciseAppCharacterization() {
   const runtimeCode = fs.readFileSync(RUNTIME_PATH, "utf8");
   const sharedConstantsCode = fs.readFileSync(SHARED_CONSTANTS_PATH, "utf8");
   const sharedI18nCode = fs.readFileSync(SHARED_I18N_PATH, "utf8");
+  const staticTranslationsCode = fs.readFileSync(STATIC_TRANSLATIONS_PATH, "utf8");
+  const runtimeUtilsCode = fs.readFileSync(RUNTIME_UTILS_PATH, "utf8");
   const apiClientCode = fs.readFileSync(API_CLIENT_PATH, "utf8");
   const sharedStateCode = fs.readFileSync(SHARED_STATE_PATH, "utf8");
   const uiStateCode = fs.readFileSync(UI_STATE_PATH, "utf8");
+  const avatarComponentCode = fs.readFileSync(AVATAR_COMPONENT_PATH, "utf8");
   const overlayUiCode = fs.readFileSync(OVERLAY_UI_PATH, "utf8");
   const projectStateCode = fs.readFileSync(PROJECT_STATE_PATH, "utf8");
   const projectCardComponentCode = fs.readFileSync(PROJECT_CARD_COMPONENT_PATH, "utf8");
@@ -158,12 +164,15 @@ async function exerciseAppCharacterization() {
   context.window.AbortController = AbortController;
 
   vm.createContext(context);
-  const testScript = `
+const testScript = `
 ${sharedConstantsCode}
 ${sharedI18nCode}
+${staticTranslationsCode}
+${runtimeUtilsCode}
 ${apiClientCode}
 ${sharedStateCode}
 ${uiStateCode}
+${avatarComponentCode}
 ${overlayUiCode}
 ${projectStateCode}
 ${projectCardComponentCode}
@@ -563,6 +572,11 @@ ${runtimeCode}
   renderSummary();
   assert.strictEqual(els.summaryCard.classList.contains("is-loading"), true, "active summary generation uses loading state");
   assert.strictEqual(els.summaryCard.innerHTML.includes("skeleton-block"), true, "active summary generation renders skeleton content");
+  const runtimeUtils = window.createPersoracleRuntimeUtils();
+  assert.strictEqual(runtimeUtils.compactLine("Alpha   Beta"), "Alpha Beta", "shared runtime utils keep compact line normalization");
+  assert.strictEqual(runtimeUtils.escapeHTML("<beta>"), "&lt;beta&gt;", "shared runtime utils keep HTML escaping behavior");
+  const avatarRenderer = window.createPersoracleAvatarRenderer({ assetBase: "/assets/", escapeHTML: runtimeUtils.escapeHTML });
+  assert.strictEqual(avatarRenderer.renderAvatar({ image: "/persona.png" }, "Persona").includes("/assets//persona.png"), true, "shared avatar renderer keeps asset-base image rendering");
 })()
 `;
   await vm.runInContext(testScript, context, { timeout: 10000 });
@@ -704,9 +718,12 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.statusCode, 200, "home page is served");
     assert.strictEqual(home.body.includes("./src/shared/constants/app-constants.js"), true, "home page loads the shared constants script");
     assert.strictEqual(home.body.includes("./src/shared/i18n/messages.js"), true, "home page loads the shared i18n script");
+    assert.strictEqual(home.body.includes("./src/shared/i18n/static-translations.js"), true, "home page loads the static translations script");
+    assert.strictEqual(home.body.includes("./src/shared/utils/runtime-utils.js"), true, "home page loads the shared runtime utils script");
     assert.strictEqual(home.body.includes("./src/shared/services/api-client.js"), true, "home page loads the shared API client script");
     assert.strictEqual(home.body.includes("./src/shared/state/app-store.js"), true, "home page loads the shared state script");
     assert.strictEqual(home.body.includes("./src/shared/state/ui-store.js"), true, "home page loads the UI state script");
+    assert.strictEqual(home.body.includes("./src/shared/components/avatar.js"), true, "home page loads the shared avatar script");
     assert.strictEqual(home.body.includes("./src/shared/components/overlay-ui.js"), true, "home page loads the shared overlay UI script");
     assert.strictEqual(home.body.includes("./src/features/project/state/project-store.js"), true, "home page loads the project state script");
     assert.strictEqual(home.body.includes("./src/features/project/components/project-card.js"), true, "home page loads the project card component script");
@@ -737,6 +754,9 @@ async function exerciseServerCharacterization() {
 
     const runtimeJs = await requestText(port, "/src/app/runtime.js");
     assert.strictEqual(runtimeJs.statusCode, 200, "app runtime script is served");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoracleRuntimeUtils"), true, "app runtime reads the shared runtime utils boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoracleStaticTranslations"), true, "app runtime reads the static translations boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoracleAvatarRenderer"), true, "app runtime reads the shared avatar boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleApiClient"), true, "app runtime reads the shared API client boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleProjectCardComponent"), true, "app runtime reads the project card component boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleProjectWorkspacePage"), true, "app runtime reads the workspace page boundary");
@@ -762,6 +782,14 @@ async function exerciseServerCharacterization() {
     const sharedI18nJs = await requestText(port, "/src/shared/i18n/messages.js");
     assert.strictEqual(sharedI18nJs.statusCode, 200, "shared i18n script is served");
 
+    const staticTranslationsJs = await requestText(port, "/src/shared/i18n/static-translations.js");
+    assert.strictEqual(staticTranslationsJs.statusCode, 200, "static translations script is served");
+    assert.strictEqual(staticTranslationsJs.body.includes("createPersoracleStaticTranslations"), true, "static translations script exports the static translations factory");
+
+    const runtimeUtilsJs = await requestText(port, "/src/shared/utils/runtime-utils.js");
+    assert.strictEqual(runtimeUtilsJs.statusCode, 200, "shared runtime utils script is served");
+    assert.strictEqual(runtimeUtilsJs.body.includes("createPersoracleRuntimeUtils"), true, "shared runtime utils script exports the runtime utils factory");
+
     const apiClientJs = await requestText(port, "/src/shared/services/api-client.js");
     assert.strictEqual(apiClientJs.statusCode, 200, "shared API client script is served");
     assert.strictEqual(apiClientJs.body.includes("createPersoracleApiClient"), true, "shared API client script exports the API client factory");
@@ -773,6 +801,9 @@ async function exerciseServerCharacterization() {
     const uiStateJs = await requestText(port, "/src/shared/state/ui-store.js");
     assert.strictEqual(uiStateJs.statusCode, 200, "UI state script is served");
     assert.strictEqual(uiStateJs.body.includes("createPersoracleUiStore"), true, "UI state script exports the UI store factory");
+    const avatarComponentJs = await requestText(port, "/src/shared/components/avatar.js");
+    assert.strictEqual(avatarComponentJs.statusCode, 200, "shared avatar script is served");
+    assert.strictEqual(avatarComponentJs.body.includes("createPersoracleAvatarRenderer"), true, "shared avatar script exports the avatar renderer factory");
     const overlayUiJs = await requestText(port, "/src/shared/components/overlay-ui.js");
     assert.strictEqual(overlayUiJs.statusCode, 200, "shared overlay UI script is served");
     assert.strictEqual(overlayUiJs.body.includes("createPersoracleOverlayUi"), true, "shared overlay UI script exports the overlay UI factory");
@@ -863,9 +894,12 @@ async function main() {
   syntaxCheck(RUNTIME_PATH);
   syntaxCheck(SHARED_CONSTANTS_PATH);
   syntaxCheck(SHARED_I18N_PATH);
+  syntaxCheck(STATIC_TRANSLATIONS_PATH);
+  syntaxCheck(RUNTIME_UTILS_PATH);
   syntaxCheck(API_CLIENT_PATH);
   syntaxCheck(SHARED_STATE_PATH);
   syntaxCheck(UI_STATE_PATH);
+  syntaxCheck(AVATAR_COMPONENT_PATH);
   syntaxCheck(OVERLAY_UI_PATH);
   syntaxCheck(PROJECT_STATE_PATH);
   syntaxCheck(PROJECT_CARD_COMPONENT_PATH);

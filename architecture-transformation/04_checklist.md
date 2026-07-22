@@ -363,6 +363,16 @@ After every completed loop, the agent MUST append a new record to this section a
 - [x] Phase Report checklist completed.
 - [x] Next Phase checklist completed with `Phase 11` continuation for the remaining shared/runtime responsibility extraction selected next.
 
+### Loop Record: 2026-07-22 / `Phase 11: Shared Runtime Utility Boundary`
+
+- [x] Planning checklist completed for `Phase 11: Frontend Feature Completion Audit`, scoped to moving shared translation DOM wiring, shared runtime utilities, and shared avatar rendering out of `MVP_v1\src\app\runtime.js`.
+- [x] Implementation checklist completed with new shared modules at `MVP_v1\src\shared\i18n\static-translations.js`, `MVP_v1\src\shared\utils\runtime-utils.js`, and `MVP_v1\src\shared\components\avatar.js`, while runtime call sites kept their existing behavior through injected shared implementations only.
+- [x] Validation checklist completed with `node MVP_v1\tests\characterization.test.js`, `node --check MVP_v1\app.js`, `node --check MVP_v1\src\app\runtime.js`, `node --check MVP_v1\src\shared\utils\runtime-utils.js`, `node --check MVP_v1\src\shared\i18n\static-translations.js`, `node --check MVP_v1\src\shared\components\avatar.js`, `node --check MVP_v1\server.js`, full `MVP_v1/**/*.js` syntax checks, `git diff --check`, plus a static runtime probe confirming the new shared scripts are served and loaded from `/`.
+- [x] Architecture Review checklist completed with shared view-formatting, DOM translation application, and avatar rendering moved into the shared layer, reducing app-layer coupling without changing feature behavior.
+- [x] Commit Readiness checklist completed and ready to commit as `refactor: extract shared runtime utilities`.
+- [x] Phase Report checklist completed.
+- [x] Next Phase checklist completed with `Phase 11` continuation for remaining feature workflow extraction selected next.
+
 ## 1. Planning Checklist
 
 - [ ] Read `architecture-transformation/00_master_plan.md`.

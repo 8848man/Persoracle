@@ -11,6 +11,28 @@ const {
   PERSONA_TRANSLATIONS,
   I18N
 } = window.PersoracleSharedI18n;
+const runtimeUtils = window.createPersoracleRuntimeUtils();
+const displayFormatters = window.createPersoracleDisplayFormatters({
+  t,
+  currentLang
+});
+const staticTranslations = window.createPersoracleStaticTranslations({
+  document,
+  t,
+  currentLang
+});
+const avatarRenderer = window.createPersoracleAvatarRenderer({
+  assetBase: ASSET_BASE,
+  escapeHTML: runtimeUtils.escapeHTML
+});
+const compactLine = runtimeUtils.compactLine;
+const escapeHTML = runtimeUtils.escapeHTML;
+const clamp = runtimeUtils.clamp;
+const hashString = runtimeUtils.hashString;
+const formatIntent = displayFormatters.formatIntent;
+const formatEnum = displayFormatters.formatEnum;
+const formatDate = displayFormatters.formatDate;
+const renderAvatar = avatarRenderer.renderAvatar;
 
 const els = {};
 const STEP_ORDER = ["define", "personas", "results", "interview"];
@@ -419,113 +441,7 @@ function toggleLanguage() {
 }
 
 function applyStaticTranslations() {
-  document.documentElement.lang = currentLang();
-  document.title = t("app.title");
-  setText("#goWorkspace", "nav.workspace");
-  setText("#languageToggle", "nav.languageToggle");
-  setText("#exportData", "nav.export");
-  setText("#resetData", "nav.reset");
-  setText("#landingView .eyebrow", "landing.eyebrow");
-  setText("#heroTitle", "landing.title");
-  setText("#landingView .hero-copy p:not(.eyebrow)", "landing.copy");
-  setText("#enterWorkspace", "landing.enter");
-  setText("#landingNewProject", "landing.newProject");
-  setText(".signal-console div:nth-child(1) span", "metric.avgSignal");
-  setText(".signal-console div:nth-child(2) span", "metric.projects");
-  setText(".signal-console div:nth-child(3) span", "metric.insights");
-  setText("#workspaceView .page-header .eyebrow", "workspace.eyebrow");
-  setText("#workspaceTitle", "workspace.title");
-  setText("#newProject", "workspace.newProject");
-  setText(".workspace-summary .summary-metric:nth-child(1) span", "metric.activeProject");
-  setText(".workspace-summary .summary-metric:nth-child(2) span", "metric.selectedPersonas");
-  setText(".workspace-summary .summary-metric:nth-child(3) span", "metric.latestSignal");
-  setText(".storage-note strong", "workspace.browserLocal");
-  setText(".storage-note span", "workspace.localNote");
-  setText("#backWorkspace", "project.back");
-  setText(".project-nav .eyebrow", "project.active");
-  setText('.step-button[data-step="define"] strong', "step.define");
-  setText('.step-button[data-step="personas"] strong', "step.personas");
-  setText('.step-button[data-step="results"] strong', "step.results");
-  setText('.step-button[data-step="interview"] strong', "step.interview");
-  setText(".project-metrics div:nth-child(1) span", "metric.signal");
-  setText(".project-metrics div:nth-child(2) span", "metric.personas");
-  setText(".project-metrics div:nth-child(3) span", "metric.insights");
-  setText("#defineStep .eyebrow", "step.01");
-  setText("#defineTitle", "define.title");
-  setText("#summarizeProject span:first-child", "define.generate");
-  setText("#structuredMode", "define.modeStructured");
-  setText("#narrativeMode", "define.modeNarrative");
-  setText('label span[for="projectName"], #projectName + span', "define.projectTitle");
-  setText("#briefForm label:nth-child(1) span", "define.projectTitle");
-  setText("#briefForm label:nth-child(2) span", "define.targetAudience");
-  setText("#briefForm label:nth-child(3) span", "define.problem");
-  setText("#briefForm label:nth-child(4) span", "define.solution");
-  setText("#briefForm label:nth-child(5) span", "define.pricing");
-  setText("#briefForm label:nth-child(6) span", "define.alternative");
-  setText("#narrativeBrief label span", "define.narrativeLabel");
-  setText("#narrativeBrief .sync-panel .eyebrow", "sync.eyebrow");
-  setText("#syncTitle", "sync.title");
-  setText("#syncCopy", "sync.copy");
-  setText("#syncNarrative", "sync.button");
-  setText("#fillExampleBrief", "define.fillExample");
-  setText("#goPersonaStep", "define.next");
-  setText("#personaStep .eyebrow", "step.02");
-  setText("#personaTitle", "persona.title");
-  setText("#recommendPersonas", "persona.refresh");
-  setText("#browsePersonaLibrary", "persona.browse");
-  setText("#openCustomPersona", "persona.custom");
-  setText('#personaStep [data-go-step="define"]', "result.back");
-  setText("#goValidationStep", "result.next");
-  setText("#resultStep .eyebrow", "step.03");
-  setText("#validationTitle", "result.title");
-  setText("#runValidation span:first-child", "result.run");
-  setText("#progressStage", "result.waiting");
-  setText('#resultStep [data-go-step="personas"]', "result.back");
-  setText("#goInterviewStep", "result.next");
-  setText("#interviewStep .eyebrow", "step.04");
-  setText("#insightTitle", "interview.title");
-  setText("#clearInsights", "interview.clear");
-  setText("#interviewStep .memo-panel label span", "memo.label");
-  setText("#saveMemo", "memo.save");
-  setText('#interviewStep [data-go-step="results"]', "result.back");
-  setText("#libraryDialog .eyebrow", "library.eyebrow");
-  setText("#libraryDialog h2", "library.title");
-  setText("#customDialog .eyebrow", "custom.eyebrow");
-  setText("#customDialog h2", "custom.title");
-  setText("#customDialog .brief-grid label:nth-child(1) span", "custom.name");
-  setText("#customDialog .brief-grid label:nth-child(2) span", "custom.age");
-  setText("#customDialog .brief-grid label:nth-child(3) span", "custom.gender");
-  setText("#customDialog .brief-grid label:nth-child(4) span", "custom.occupation");
-  setText("#customDialog .brief-grid label:nth-child(5) span", "custom.goal");
-  setText("#customDialog .brief-grid label:nth-child(6) span", "custom.pain");
-  setText('#customDialog .dialog-actions button[value="cancel"]', "custom.cancel");
-  setText("#saveCustomPersona", "custom.create");
-  setText("#sendInterview", "interview.ask");
-  setText("#closeInterview", "interview.close");
-  setAttr("#motionToggle", "title", "nav.motionTitle");
-  setAttr("#motionToggle", "aria-label", "nav.motionTitle");
-  setAttr("#projectList", "aria-label", "workspace.projectList");
-  setAttr(".workspace-summary", "aria-label", "workspace.summary");
-  setAttr("#librarySearch", "placeholder", "library.search");
-  setAttr("#projectName", "placeholder", "example.title");
-  setAttr("#projectAudience", "placeholder", "example.audience");
-  setAttr("#projectProblem", "placeholder", "example.problem");
-  setAttr("#projectSolution", "placeholder", "example.solution");
-  setAttr("#projectPricing", "placeholder", "example.pricing");
-  setAttr("#projectAlternative", "placeholder", "example.alternative");
-  setAttr("#projectNarrative", "placeholder", "define.narrativePlaceholder");
-  setAttr("#memoInput", "placeholder", "memo.placeholder");
-  setAttr("#interviewInput", "placeholder", "interview.placeholder");
-}
-
-function setText(selector, key) {
-  const node = document.querySelector(selector);
-  if (node) node.textContent = t(key);
-}
-
-function setAttr(selector, attr, key) {
-  const node = document.querySelector(selector);
-  if (node) node.setAttribute(attr, t(key));
+  staticTranslations.applyStaticTranslations();
 }
 
 function loadState() {
@@ -1614,75 +1530,6 @@ function averageSignal(run) {
 
 function getLatestRun(project) {
   return resultInsightService.getLatestRun(project);
-}
-
-function renderAvatar(persona, alt) {
-  if (persona && persona.image) {
-    return `<img src="${ASSET_BASE}${escapeHTML(persona.image)}" alt="${escapeHTML(alt)}" />`;
-  }
-  if (persona && persona.identityLocked === false) {
-    return renderAnonymousAvatar(alt);
-  }
-  return `<span class="initials" aria-label="${escapeHTML(alt)}">${escapeHTML(getInitials(alt))}</span>`;
-}
-
-function renderAnonymousAvatar(alt) {
-  return `
-    <span class="anonymous-avatar" aria-label="${escapeHTML(alt)}">
-      <span class="anonymous-head" aria-hidden="true"></span>
-      <span class="anonymous-shoulders" aria-hidden="true"></span>
-    </span>
-  `;
-}
-
-function getInitials(name) {
-  return String(name || "P")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase();
-}
-
-function formatIntent(intent) {
-  return t(`intent.${intent}`);
-}
-
-function formatEnum(value) {
-  return t(`enum.${value}`);
-}
-
-function formatDate(value) {
-  const locale = currentLang() === "ko" ? "ko-KR" : "en-US";
-  return new Date(value).toLocaleString(locale, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-}
-
-function compactLine(value) {
-  const text = String(value || "").replace(/\s+/g, " ").trim();
-  return text.length > 118 ? `${text.slice(0, 115)}...` : text;
-}
-
-function escapeHTML(value) {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
-}
-
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
-}
-
-function hashString(value) {
-  let hash = 0;
-  for (let index = 0; index < value.length; index += 1) {
-    hash = (hash << 5) - hash + value.charCodeAt(index);
-    hash |= 0;
-  }
-  return Math.abs(hash);
 }
 
 function toggleMotion() {
