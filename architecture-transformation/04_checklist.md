@@ -14,6 +14,45 @@ See also:
 - `03_rules.md` for mandatory rules.
 - `05_definition_of_done.md` for final completion criteria.
 
+## Execution Log
+
+This file is both:
+
+- The reusable checklist template for every future loop.
+- The append-only execution log for completed loops.
+
+After every completed loop, the agent MUST append a new record to this section and mark the completed checklist groups with `[x]`.
+
+### Loop Record: 2026-07-22 / `462eb52 refactor: add ai request dto boundary`
+
+- [x] Planning checklist completed for `Phase 3: Backend DTO Boundary`.
+- [x] Implementation checklist completed without feature, UX, API, prompt, or localStorage changes.
+- [x] Validation checklist completed with `node MVP_v1\tests\characterization.test.js`, `node --check MVP_v1\app.js`, `node --check MVP_v1\server.js`, full `MVP_v1/**/*.js` syntax checks, `git diff --check`, and runtime probes for `/api/health`, empty `/api/ai/project-sync`, and no-key `/api/ai/project-summary`.
+- [x] Architecture Review checklist completed with DTO boundary verification across `server/dto`, `server/validation`, and `server/services`.
+- [x] Commit Readiness checklist completed and committed as `462eb52`.
+- [x] Phase Report checklist completed.
+- [x] Next Phase checklist completed with `Phase 4: Backend RESTful Compatibility Routes` selected next.
+
+### Loop Record: 2026-07-22 / `3f39128 refactor: add project rest compatibility routes`
+
+- [x] Planning checklist completed for `Phase 4: Backend RESTful Compatibility Routes`.
+- [x] Implementation checklist completed without feature, UX, API response, prompt, or localStorage changes.
+- [x] Validation checklist completed with `node MVP_v1\tests\characterization.test.js`, `node --check MVP_v1\app.js`, `node --check MVP_v1\server.js`, `node --check MVP_v1\server\routes\api-routes.js`, `git diff --check`, and runtime probes for `/api/health`, legacy `/api/ai/project-summary`, `/api/projects/summary`, and `/api/projects/persona-recommendations`.
+- [x] Architecture Review checklist completed with route-layer-only responsibility preserved and legacy/new aliases mapped to the same controllers.
+- [x] Commit Readiness checklist completed and committed as `3f39128`.
+- [x] Phase Report checklist completed.
+- [x] Next Phase checklist completed with `Phase 5: Frontend Bootstrap Boundary` selected next.
+
+### Loop Record: 2026-07-22 / `b92c4f7 refactor: extract frontend bootstrap boundary`
+
+- [x] Planning checklist completed for `Phase 5: Frontend Bootstrap Boundary`.
+- [x] Implementation checklist completed without feature, UX, API, prompt, or localStorage changes.
+- [x] Validation checklist completed with `node MVP_v1\tests\characterization.test.js`, `node --check MVP_v1\app.js`, `node --check MVP_v1\server.js`, `node --check MVP_v1\src\app\bootstrap.js`, `git diff --check`, and runtime probes for `/`, `/app.js`, and `/src/app/bootstrap.js`.
+- [x] Architecture Review checklist completed with initialization orchestration moved into `src/app/bootstrap.js` while `app.js` became the caller entry point.
+- [x] Commit Readiness checklist completed and committed as `b92c4f7`.
+- [x] Phase Report checklist completed.
+- [x] Next Phase checklist completed with frontend shared boundary work identified next.
+
 ## 1. Planning Checklist
 
 - [ ] Read `architecture-transformation/00_master_plan.md`.
