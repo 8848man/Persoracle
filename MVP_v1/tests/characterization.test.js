@@ -20,6 +20,7 @@ const PROJECT_BRIEF_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "proje
 const PERSONA_STATE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "state", "persona-state.js");
 const PERSONAS_PAGE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "pages", "personas-page.js");
 const PERSONA_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "personas", "components", "persona-card.js");
+const PERSONA_DETAIL_MODAL_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "personas", "components", "persona-detail-modal.js");
 const PERSONA_RECOMMENDATION_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "services", "persona-recommendation-service.js");
 const PERSONA_DETAIL_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "services", "persona-detail-service.js");
 const RESULTS_PAGE_PATH = path.join(MVP_ROOT, "src", "features", "results", "pages", "results-page.js");
@@ -96,6 +97,7 @@ async function exerciseAppCharacterization() {
   const personaStateCode = fs.readFileSync(PERSONA_STATE_PATH, "utf8");
   const personasPageCode = fs.readFileSync(PERSONAS_PAGE_PATH, "utf8");
   const personaCardComponentCode = fs.readFileSync(PERSONA_CARD_COMPONENT_PATH, "utf8");
+  const personaDetailModalComponentCode = fs.readFileSync(PERSONA_DETAIL_MODAL_COMPONENT_PATH, "utf8");
   const personaRecommendationServiceCode = fs.readFileSync(PERSONA_RECOMMENDATION_SERVICE_PATH, "utf8");
   const personaDetailServiceCode = fs.readFileSync(PERSONA_DETAIL_SERVICE_PATH, "utf8");
   const resultsPageCode = fs.readFileSync(RESULTS_PAGE_PATH, "utf8");
@@ -161,6 +163,7 @@ ${projectBriefServiceCode}
 ${personaStateCode}
 ${personasPageCode}
 ${personaCardComponentCode}
+${personaDetailModalComponentCode}
 ${personaRecommendationServiceCode}
 ${personaDetailServiceCode}
 ${resultsPageCode}
@@ -415,6 +418,9 @@ ${appCode}
   personaLibraryReady = false;
 
   const persona = getPersonaById("PP-020", blank);
+  const personaDetailModalHtml = personaDetailModalComponent.renderPersonaDetailModal(persona, blank, "");
+  assert.strictEqual(personaDetailModalHtml.includes("persona-detail"), true, "persona detail modal component keeps the persona detail container");
+  assert.strictEqual(personaDetailModalHtml.includes('id="savePersonaPatch"'), true, "persona detail modal component keeps the save patch action");
   assert.notStrictEqual(getPersonaLocalizedField(persona, "name"), persona.name, "preset persona display name is localized");
   const generatedFeedback = generateFeedback(persona, blank, 0);
   assert.strictEqual(generatedFeedback.personaId, persona.id, "generated feedback keeps the persona identity");
@@ -630,6 +636,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes("./src/features/personas/state/persona-state.js"), true, "home page loads the persona state script");
     assert.strictEqual(home.body.includes("./src/features/personas/pages/personas-page.js"), true, "home page loads the personas page script");
     assert.strictEqual(home.body.includes("./src/features/personas/components/persona-card.js"), true, "home page loads the persona card component script");
+    assert.strictEqual(home.body.includes("./src/features/personas/components/persona-detail-modal.js"), true, "home page loads the persona detail modal component script");
     assert.strictEqual(home.body.includes("./src/features/personas/services/persona-recommendation-service.js"), true, "home page loads the persona recommendation service script");
     assert.strictEqual(home.body.includes("./src/features/personas/services/persona-detail-service.js"), true, "home page loads the persona detail service script");
     assert.strictEqual(home.body.includes("./src/features/results/pages/results-page.js"), true, "home page loads the results page script");
@@ -711,6 +718,9 @@ async function exerciseServerCharacterization() {
     const personaCardComponentJs = await requestText(port, "/src/features/personas/components/persona-card.js");
     assert.strictEqual(personaCardComponentJs.statusCode, 200, "persona card component script is served");
     assert.strictEqual(personaCardComponentJs.body.includes("createPersoraclePersonaCardComponent"), true, "persona card component script exports the persona card component factory");
+    const personaDetailModalComponentJs = await requestText(port, "/src/features/personas/components/persona-detail-modal.js");
+    assert.strictEqual(personaDetailModalComponentJs.statusCode, 200, "persona detail modal component script is served");
+    assert.strictEqual(personaDetailModalComponentJs.body.includes("createPersoraclePersonaDetailModalComponent"), true, "persona detail modal component script exports the persona detail modal component factory");
 
     const personaRecommendationServiceJs = await requestText(port, "/src/features/personas/services/persona-recommendation-service.js");
     assert.strictEqual(personaRecommendationServiceJs.statusCode, 200, "persona recommendation service script is served");
@@ -774,6 +784,7 @@ async function main() {
   syntaxCheck(PERSONA_STATE_PATH);
   syntaxCheck(PERSONAS_PAGE_PATH);
   syntaxCheck(PERSONA_CARD_COMPONENT_PATH);
+  syntaxCheck(PERSONA_DETAIL_MODAL_COMPONENT_PATH);
   syntaxCheck(PERSONA_RECOMMENDATION_SERVICE_PATH);
   syntaxCheck(PERSONA_DETAIL_SERVICE_PATH);
   syntaxCheck(RESULTS_PAGE_PATH);

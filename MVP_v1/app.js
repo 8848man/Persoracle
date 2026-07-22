@@ -147,6 +147,13 @@ const personaCardComponent = window.createPersoraclePersonaCardComponent({
   getPersonaDisplayName,
   getPersonaLocalizedView
 });
+const personaDetailModalComponent = window.createPersoraclePersonaDetailModalComponent({
+  t,
+  escapeHTML,
+  renderAvatar,
+  getPersonaDisplayName,
+  getPersonaLocalizedView
+});
 const personasPage = window.createPersoraclePersonasPage({
   t,
   escapeHTML,
@@ -1311,34 +1318,8 @@ function openPersonaDetail(id) {
   if (!persona) return;
   const project = getActiveProject();
   if (ensurePersonaInstances(project, [id])) saveState();
-  const displayName = getPersonaDisplayName(persona, project);
-  const view = getPersonaLocalizedView(persona);
   const patch = project.personaPatches[id] || "";
-  els.personaDialogContent.innerHTML = `
-    <div class="persona-detail">
-      <div>${renderAvatar(persona, displayName)}</div>
-      <div>
-        <p class="eyebrow">${escapeHTML(persona.id)} / ${escapeHTML(view.name)} / ${escapeHTML(persona.identityLocked === false ? t("persona.customBadge") : t("persona.lockedPreset"))}</p>
-        <h2>${escapeHTML(displayName)}</h2>
-        <dl class="detail-list">
-          <div><dt>${escapeHTML(t("persona.ageBand"))}</dt><dd>${escapeHTML(view.age)}</dd></div>
-          <div><dt>${escapeHTML(t("persona.gender"))}</dt><dd>${escapeHTML(view.gender)}</dd></div>
-          <div><dt>${escapeHTML(t("persona.context"))}</dt><dd>${escapeHTML(view.context)}</dd></div>
-          <div><dt>${escapeHTML(t("persona.goal"))}</dt><dd>${escapeHTML(view.goal)}</dd></div>
-          <div><dt>${escapeHTML(t("persona.pain"))}</dt><dd>${escapeHTML(view.pain)}</dd></div>
-          <div><dt>${escapeHTML(t("persona.decision"))}</dt><dd>${escapeHTML(view.summary)}</dd></div>
-        </dl>
-      </div>
-    </div>
-    <label>
-      <span>${escapeHTML(t("persona.patch"))}</span>
-      <textarea id="personaPatchInput" rows="3" placeholder="${escapeHTML(t("persona.patchPlaceholder"))}">${escapeHTML(patch)}</textarea>
-    </label>
-    <div class="dialog-actions">
-      <button class="btn secondary" type="button" id="clonePersona" data-persona-id="${escapeHTML(id)}">${escapeHTML(t("persona.clone"))}</button>
-      <button class="btn primary" type="button" id="savePersonaPatch" data-persona-id="${escapeHTML(id)}">${escapeHTML(t("persona.savePatch"))}</button>
-    </div>
-  `;
+  els.personaDialogContent.innerHTML = personaDetailModalComponent.renderPersonaDetailModal(persona, project, patch);
   els.personaDialogContent.querySelector("#savePersonaPatch").addEventListener("click", (event) => {
     const personaId = event.currentTarget.dataset.personaId;
     project.personaPatches[personaId] = els.personaDialogContent.querySelector("#personaPatchInput").value.trim();
