@@ -133,6 +133,16 @@ After every completed loop, the agent MUST append a new record to this section a
 - [x] Phase Report checklist completed.
 - [x] Next Phase checklist completed with `Phase 8` continuation for the remaining project-sync heuristic boundary or persona-detail enrichment boundary identified next.
 
+### Loop Record: 2026-07-22 / `Phase 8: Results Feedback Service Boundary`
+
+- [x] Planning checklist completed for `Phase 8: Frontend API Client and Service Boundary`, scoped to results feedback and validation rules only.
+- [x] Implementation checklist completed without feature, UX, API response, prompt, DOM structure, or localStorage changes.
+- [x] Validation checklist completed with `node MVP_v1\tests\characterization.test.js`, `node --check MVP_v1\app.js`, `node --check MVP_v1\server.js`, `node --check MVP_v1\src\features\results\services\feedback-service.js`, `node --check MVP_v1\tests\characterization.test.js`, full `MVP_v1/**/*.js` syntax checks, `git diff --check`, characterization runtime probes for `/`, `/app.js`, and `/src/features/results/services/feedback-service.js`, plus a feedback-service equivalence probe confirming `generateFeedback`, `normalizeValidationFeedback`, `normalizeEnum`, `intentFromScore`, `buildVerdict`, `getPersonaDetailsForProject`, `buildAdoptReason`, `buildRejectReason`, `buildQuestion`, `buildImprovement`, and `getFeedbackView` remain aligned with `HEAD:MVP_v1/app.js`.
+- [x] Architecture Review checklist completed with results feedback generation, provider feedback normalization, and feedback presentation helpers moved from `app.js` into `src/features/results/services/feedback-service.js`, while `app.js` retained progress/UI orchestration and run persistence only.
+- [x] Commit Readiness checklist completed for this phase with the results feedback feature service boundary change set only.
+- [x] Phase Report checklist completed.
+- [x] Next Phase checklist completed with project-sync heuristic, persona-detail enrichment, and result-metrics boundaries identified as the next candidate set.
+
 ## 1. Planning Checklist
 
 - [ ] Read `architecture-transformation/00_master_plan.md`.

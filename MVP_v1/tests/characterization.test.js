@@ -15,6 +15,7 @@ const UI_STATE_PATH = path.join(MVP_ROOT, "src", "shared", "state", "ui-store.js
 const PROJECT_STATE_PATH = path.join(MVP_ROOT, "src", "features", "project", "state", "project-store.js");
 const PROJECT_BRIEF_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "project", "services", "project-brief-service.js");
 const PERSONA_RECOMMENDATION_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "services", "persona-recommendation-service.js");
+const FEEDBACK_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "results", "services", "feedback-service.js");
 const SUMMARY_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "summary", "services", "summary-service.js");
 const SERVER_PATH = path.join(MVP_ROOT, "server.js");
 
@@ -76,6 +77,7 @@ async function exerciseAppCharacterization() {
   const projectStateCode = fs.readFileSync(PROJECT_STATE_PATH, "utf8");
   const projectBriefServiceCode = fs.readFileSync(PROJECT_BRIEF_SERVICE_PATH, "utf8");
   const personaRecommendationServiceCode = fs.readFileSync(PERSONA_RECOMMENDATION_SERVICE_PATH, "utf8");
+  const feedbackServiceCode = fs.readFileSync(FEEDBACK_SERVICE_PATH, "utf8");
   const summaryServiceCode = fs.readFileSync(SUMMARY_SERVICE_PATH, "utf8");
   const storage = new Map();
   const context = {
@@ -123,6 +125,7 @@ ${uiStateCode}
 ${projectStateCode}
 ${projectBriefServiceCode}
 ${personaRecommendationServiceCode}
+${feedbackServiceCode}
 ${summaryServiceCode}
 ${appCode}
 (async () => {
@@ -251,6 +254,33 @@ ${appCode}
 
   const persona = getPersonaById("PP-020", blank);
   assert.notStrictEqual(getPersonaLocalizedField(persona, "name"), persona.name, "preset persona display name is localized");
+  const generatedFeedback = generateFeedback(persona, blank, 0);
+  assert.strictEqual(generatedFeedback.personaId, persona.id, "generated feedback keeps the persona identity");
+  assert.strictEqual(generatedFeedback.lang, "ko", "generated feedback keeps the active language");
+  const normalizedFeedback = normalizeValidationFeedback({
+    feedback: [{
+      personaId: persona.id,
+      score: 88,
+      intent: "strong_yes",
+      urgency: "high",
+      confidence: "medium",
+      verdict: "High conviction",
+      adoptReason: "Adopt reason",
+      rejectReason: "Reject reason",
+      unansweredQuestion: "Open question",
+      improvement: "Next step"
+    }]
+  }, {
+    ...blank,
+    selectedPersonaIds: [persona.id]
+  });
+  assert.strictEqual(normalizedFeedback[0].score, 88, "AI feedback normalization preserves provided score");
+  assert.strictEqual(normalizedFeedback[0].verdict, "High conviction", "AI feedback normalization preserves provided verdict");
+  assert.strictEqual(
+    getFeedbackView(normalizedFeedback[0], persona, blank).verdict,
+    "High conviction",
+    "feedback view preserves provider-authored feedback text"
+  );
 
   blank.selectedPersonaIds = ["PP-001", "PP-002", "PP-003", "PP-004", "PP-005"];
   togglePersona("PP-006");
@@ -351,6 +381,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes("./src/features/project/state/project-store.js"), true, "home page loads the project state script");
     assert.strictEqual(home.body.includes("./src/features/project/services/project-brief-service.js"), true, "home page loads the project brief service script");
     assert.strictEqual(home.body.includes("./src/features/personas/services/persona-recommendation-service.js"), true, "home page loads the persona recommendation service script");
+    assert.strictEqual(home.body.includes("./src/features/results/services/feedback-service.js"), true, "home page loads the feedback service script");
     assert.strictEqual(home.body.includes("./src/features/summary/services/summary-service.js"), true, "home page loads the summary service script");
 
     const appJs = await requestText(port, "/app.js");
@@ -358,6 +389,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(appJs.body.includes("window.createPersoracleApiClient"), true, "static app.js reads the shared API client boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleProjectBriefService"), true, "static app.js reads the project brief service boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoraclePersonaRecommendationService"), true, "static app.js reads the persona recommendation service boundary");
+    assert.strictEqual(appJs.body.includes("window.createPersoracleFeedbackService"), true, "static app.js reads the feedback service boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleSummaryService"), true, "static app.js reads the summary service boundary");
 
     const sharedConstantsJs = await requestText(port, "/src/shared/constants/app-constants.js");
@@ -391,6 +423,10 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(personaRecommendationServiceJs.statusCode, 200, "persona recommendation service script is served");
     assert.strictEqual(personaRecommendationServiceJs.body.includes("createPersoraclePersonaRecommendationService"), true, "persona recommendation service script exports the persona recommendation service factory");
 
+    const feedbackServiceJs = await requestText(port, "/src/features/results/services/feedback-service.js");
+    assert.strictEqual(feedbackServiceJs.statusCode, 200, "feedback service script is served");
+    assert.strictEqual(feedbackServiceJs.body.includes("createPersoracleFeedbackService"), true, "feedback service script exports the feedback service factory");
+
     const summaryServiceJs = await requestText(port, "/src/features/summary/services/summary-service.js");
     assert.strictEqual(summaryServiceJs.statusCode, 200, "summary service script is served");
     assert.strictEqual(summaryServiceJs.body.includes("createPersoracleSummaryService"), true, "summary service script exports the summary service factory");
@@ -409,6 +445,7 @@ async function main() {
   syntaxCheck(PROJECT_STATE_PATH);
   syntaxCheck(PROJECT_BRIEF_SERVICE_PATH);
   syntaxCheck(PERSONA_RECOMMENDATION_SERVICE_PATH);
+  syntaxCheck(FEEDBACK_SERVICE_PATH);
   syntaxCheck(SUMMARY_SERVICE_PATH);
   syntaxCheck(SERVER_PATH);
   await exerciseAppCharacterization();

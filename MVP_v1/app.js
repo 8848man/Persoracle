@@ -62,6 +62,21 @@ const personaRecommendationService = window.createPersoraclePersonaRecommendatio
   diversifyPersonaIds,
   recommendForProject
 });
+const feedbackService = window.createPersoracleFeedbackService({
+  t,
+  currentLang,
+  clamp,
+  hashString,
+  compactLine,
+  estimateProjectCompleteness,
+  getSummaryView,
+  getPersonaInstance,
+  getPersonaById,
+  getPersonaDisplayName,
+  getPersonaLocalizedView,
+  getPersonaLocalizedField,
+  getActiveProject
+});
 const summaryService = window.createPersoracleSummaryService({
   t,
   currentLang,
@@ -1596,150 +1611,47 @@ function updateProgress(stage) {
 }
 
 function generateFeedback(persona, project, index) {
-  const completeness = estimateProjectCompleteness(project);
-  const personaBias = hashString(`${persona.id}-${project.id}`) % 19;
-  const riskDrag = persona.risk === "low" ? -9 : persona.risk === "medium" ? -2 : 5;
-  const priceDrag = project.pricing && persona.price === "high" ? -7 : 0;
-  const proofBonus = project.alternative ? 6 : -4;
-  const personaDetails = getPersonaDetailsForProject(persona, project);
-  const detailBonus = personaDetails ? 6 : 0;
-  const score = clamp(43 + Math.round(completeness / 5) + personaBias + riskDrag + priceDrag + proofBonus + detailBonus - index, 18, 94);
-  const intent = score >= 78 ? "strong_yes" : score >= 64 ? "weak_yes" : score >= 48 ? "unsure" : score >= 34 ? "weak_no" : "strong_no";
-  const summary = getSummaryView(project);
-  const fact = summary ? summary.solution : project.solution || t("feedback.defaultFact");
-  const audience = summary ? summary.audience : project.audience || t("feedback.defaultAudience");
-  const alternative = summary ? summary.alternative : project.alternative || t("feedback.defaultAlternative");
-  const instance = getPersonaInstance(project, persona.id);
-  const displayName = getPersonaDisplayName(persona, project);
-  const personaView = getPersonaLocalizedView(persona);
-  return {
-    id: `fb-${persona.id}-${Date.now()}-${index}`,
-    personaId: persona.id,
-    personaInstanceId: instance ? instance.id : "",
-    personaDisplayName: displayName,
-    personaBaseName: personaView.name,
-    personaCanonicalName: persona.name,
-    lang: currentLang(),
-    score,
-    intent,
-    urgency: score > 70 ? "high" : score > 48 ? "medium" : "low",
-    confidence: completeness > 78 ? "high" : completeness > 48 ? "medium" : "low",
-    verdict: buildVerdict(persona, intent, project),
-    adoptReason: buildAdoptReason(persona, fact, personaDetails),
-    rejectReason: buildRejectReason(persona, alternative, personaDetails),
-    unansweredQuestion: buildQuestion(persona, audience, personaDetails),
-    improvement: buildImprovement(persona, personaDetails),
-    competitorComparison: alternative,
-    citedFact: fact
-  };
+  return feedbackService.generateFeedback(persona, project, index);
 }
 
 function normalizeValidationFeedback(input, project) {
-  if (!input || typeof input !== "object" || !Array.isArray(input.feedback)) return null;
-  const byPersona = new Map(input.feedback.map((item) => [String(item.personaId || "").trim(), item]));
-  const feedback = project.selectedPersonaIds.map((id, index) => {
-    const persona = getPersonaById(id);
-    if (!persona) return null;
-    const fallback = generateFeedback(persona, project, index);
-    const item = byPersona.get(id);
-    if (!item || typeof item !== "object") return fallback;
-    const score = clamp(Math.round(Number(item.score) || fallback.score), 0, 100);
-    const intent = normalizeEnum(item.intent, ["strong_yes", "weak_yes", "unsure", "weak_no", "strong_no"], intentFromScore(score));
-    const urgency = normalizeEnum(item.urgency, ["low", "medium", "high"], fallback.urgency);
-    const confidence = normalizeEnum(item.confidence, ["low", "medium", "high"], fallback.confidence);
-    return {
-      ...fallback,
-      source: "gemini",
-      score,
-      intent,
-      urgency,
-      confidence,
-      verdict: String(item.verdict || fallback.verdict).trim(),
-      adoptReason: String(item.adoptReason || fallback.adoptReason).trim(),
-      rejectReason: String(item.rejectReason || fallback.rejectReason).trim(),
-      unansweredQuestion: String(item.unansweredQuestion || fallback.unansweredQuestion).trim(),
-      improvement: String(item.improvement || fallback.improvement).trim(),
-      competitorComparison: String(item.competitorComparison || fallback.competitorComparison).trim(),
-      citedFact: String(item.citedFact || fallback.citedFact).trim()
-    };
-  }).filter(Boolean);
-  return feedback.length ? feedback : null;
+  return feedbackService.normalizeValidationFeedback(input, project);
 }
 
 function normalizeEnum(value, allowed, fallback) {
-  const normalized = String(value || "").trim();
-  return allowed.includes(normalized) ? normalized : fallback;
+  return feedbackService.normalizeEnum(value, allowed, fallback);
 }
 
 function intentFromScore(score) {
-  if (score >= 78) return "strong_yes";
-  if (score >= 64) return "weak_yes";
-  if (score >= 48) return "unsure";
-  if (score >= 34) return "weak_no";
-  return "strong_no";
+  return feedbackService.intentFromScore(score);
 }
 
 function buildVerdict(persona, intent, project = getActiveProject()) {
-  return `${getPersonaDisplayName(persona, project)}: ${t(`feedback.verdict.${intent}`)}`;
+  return feedbackService.buildVerdict(persona, intent, project);
 }
 
 function getPersonaDetailsForProject(persona, project) {
-  if (!persona || !project || !project.personaPatches) return "";
-  return String(project.personaPatches[persona.id] || "").trim();
+  return feedbackService.getPersonaDetailsForProject(persona, project);
 }
 
 function buildAdoptReason(persona, fact, personaDetails) {
-  const base = t("feedback.adopt", { goal: getPersonaLocalizedField(persona, "goal"), fact: compactLine(fact) });
-  if (!personaDetails) return base;
-  return `${base} ${t("feedback.detailAdopt", { detail: compactLine(personaDetails) })}`;
+  return feedbackService.buildAdoptReason(persona, fact, personaDetails);
 }
 
 function buildRejectReason(persona, alternative, personaDetails) {
-  const base = t("feedback.reject", { pain: getPersonaLocalizedField(persona, "pain"), alternative: compactLine(alternative) });
-  if (!personaDetails) return base;
-  return `${base} ${t("feedback.detailReject", { detail: compactLine(personaDetails) })}`;
+  return feedbackService.buildRejectReason(persona, alternative, personaDetails);
 }
 
 function buildQuestion(persona, audience, personaDetails = "") {
-  if (personaDetails) return t("feedback.questionDetail", { detail: compactLine(personaDetails) });
-  if (persona.risk === "low") return t("feedback.questionRisk", { audience });
-  if (persona.price === "high") return t("feedback.questionPrice");
-  if (persona.adoption === "early") return t("feedback.questionEarly");
-  return t("feedback.questionDefault");
+  return feedbackService.buildQuestion(persona, audience, personaDetails);
 }
 
 function buildImprovement(persona, personaDetails = "") {
-  if (personaDetails) return t("feedback.improveDetail", { detail: compactLine(personaDetails) });
-  if ((persona.tags || []).includes("privacy")) return t("feedback.improvePrivacy");
-  if ((persona.tags || []).includes("conversion")) return t("feedback.improveConversion");
-  if ((persona.tags || []).includes("developer")) return t("feedback.improveDeveloper");
-  if ((persona.tags || []).includes("local")) return t("feedback.improveLocal");
-  if ((persona.tags || []).includes("accessibility")) return t("feedback.improveAccessibility");
-  return t("feedback.improveDefault");
+  return feedbackService.buildImprovement(persona, personaDetails);
 }
 
 function getFeedbackView(feedback, persona, project) {
-  if (!persona || feedback.source === "gemini") {
-    return {
-      verdict: feedback.verdict || (persona ? buildVerdict(persona, feedback.intent, project) : feedback.personaId),
-      adoptReason: feedback.adoptReason || "",
-      rejectReason: feedback.rejectReason || "",
-      unansweredQuestion: feedback.unansweredQuestion || "",
-      improvement: feedback.improvement || ""
-    };
-  }
-  const summary = getSummaryView(project);
-  const fact = summary ? summary.solution : feedback.citedFact || project.solution || t("feedback.defaultFact");
-  const audience = summary ? summary.audience : project.audience || t("feedback.defaultAudience");
-  const alternative = summary ? summary.alternative : feedback.competitorComparison || project.alternative || t("feedback.defaultAlternative");
-  const personaDetails = getPersonaDetailsForProject(persona, project);
-  return {
-    verdict: buildVerdict(persona, feedback.intent, project),
-    adoptReason: buildAdoptReason(persona, fact, personaDetails),
-    rejectReason: buildRejectReason(persona, alternative, personaDetails),
-    unansweredQuestion: buildQuestion(persona, audience, personaDetails),
-    improvement: buildImprovement(persona, personaDetails)
-  };
+  return feedbackService.getFeedbackView(feedback, persona, project);
 }
 
 function extractInsights(project, run) {
