@@ -19,6 +19,7 @@ const PROJECT_BRIEF_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "proje
 const PERSONAS_PAGE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "pages", "personas-page.js");
 const PERSONA_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "personas", "components", "persona-card.js");
 const PERSONA_RECOMMENDATION_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "services", "persona-recommendation-service.js");
+const RESULTS_PAGE_PATH = path.join(MVP_ROOT, "src", "features", "results", "pages", "results-page.js");
 const FEEDBACK_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "results", "components", "feedback-card.js");
 const FEEDBACK_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "results", "services", "feedback-service.js");
 const RESULT_INSIGHT_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "results", "services", "result-insight-service.js");
@@ -90,6 +91,7 @@ async function exerciseAppCharacterization() {
   const personasPageCode = fs.readFileSync(PERSONAS_PAGE_PATH, "utf8");
   const personaCardComponentCode = fs.readFileSync(PERSONA_CARD_COMPONENT_PATH, "utf8");
   const personaRecommendationServiceCode = fs.readFileSync(PERSONA_RECOMMENDATION_SERVICE_PATH, "utf8");
+  const resultsPageCode = fs.readFileSync(RESULTS_PAGE_PATH, "utf8");
   const feedbackCardComponentCode = fs.readFileSync(FEEDBACK_CARD_COMPONENT_PATH, "utf8");
   const feedbackServiceCode = fs.readFileSync(FEEDBACK_SERVICE_PATH, "utf8");
   const resultInsightServiceCode = fs.readFileSync(RESULT_INSIGHT_SERVICE_PATH, "utf8");
@@ -147,6 +149,7 @@ ${projectBriefServiceCode}
 ${personasPageCode}
 ${personaCardComponentCode}
 ${personaRecommendationServiceCode}
+${resultsPageCode}
 ${feedbackCardComponentCode}
 ${feedbackServiceCode}
 ${resultInsightServiceCode}
@@ -177,6 +180,10 @@ ${appCode}
   els.recommendedPersonaGrid = new FakeNode();
   els.libraryGrid = new FakeNode();
   els.librarySearch = new FakeNode();
+  els.resultGrid = new FakeNode();
+  els.metricStack = new FakeNode();
+  els.insightList = new FakeNode();
+  els.memoList = new FakeNode();
 
   renderInputMode = () => {};
 
@@ -398,6 +405,22 @@ ${appCode}
   assert.strictEqual(getProjectSignal({ ...blank, validationRuns: [run] }), averageSignal(run), "project signal still prefers the latest validation run");
   const insightView = getInsightView({ kind: "pull", personaIds: [persona.id], recommendedAction: "Keep shipping" });
   assert.strictEqual(typeof insightView.claim, "string", "insight view still resolves a localized claim");
+  blank.validationRuns = [run];
+  blank.insights = [{ kind: "pull", claim: "Speed matters", recommendedAction: "Keep shipping", impact: "high", personaIds: [persona.id] }];
+  blank.memos = [{ id: "memo-1", createdAt: new Date(0).toISOString(), content: "Follow up with pricing proof." }];
+  const resultsView = resultsPage.renderResultsPage(blank);
+  assert.strictEqual(resultsView.resultGridHtml.includes("feedback-card"), true, "results page rendering preserves validation cards");
+  assert.strictEqual(resultsView.metricStackHtml.includes(t("metric.avgSignal")), true, "results page rendering preserves metric labels");
+  assert.strictEqual(resultsView.insightListHtml.includes("insight-item"), true, "results page rendering preserves insight items");
+  assert.strictEqual(resultsView.memoListHtml.includes("memo-item"), true, "results page rendering preserves memo items");
+  state.projects = [blank];
+  state.activeProjectId = blank.id;
+  renderValidation();
+  renderInsightsAndMemos();
+  assert.strictEqual(els.resultGrid.innerHTML.includes("feedback-card"), true, "results DOM rendering still mounts validation cards");
+  assert.strictEqual(els.metricStack.innerHTML.includes(t("metric.avgSignal")), true, "results DOM rendering still mounts metrics");
+  assert.strictEqual(els.insightList.innerHTML.includes("insight-item"), true, "results DOM rendering still mounts insight items");
+  assert.strictEqual(els.memoList.innerHTML.includes("memo-item"), true, "results DOM rendering still mounts memo items");
 
   blank.selectedPersonaIds = ["PP-001", "PP-002", "PP-003", "PP-004", "PP-005"];
   togglePersona("PP-006");
@@ -504,6 +527,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes("./src/features/personas/pages/personas-page.js"), true, "home page loads the personas page script");
     assert.strictEqual(home.body.includes("./src/features/personas/components/persona-card.js"), true, "home page loads the persona card component script");
     assert.strictEqual(home.body.includes("./src/features/personas/services/persona-recommendation-service.js"), true, "home page loads the persona recommendation service script");
+    assert.strictEqual(home.body.includes("./src/features/results/pages/results-page.js"), true, "home page loads the results page script");
     assert.strictEqual(home.body.includes("./src/features/results/components/feedback-card.js"), true, "home page loads the feedback card component script");
     assert.strictEqual(home.body.includes("./src/features/results/services/feedback-service.js"), true, "home page loads the feedback service script");
     assert.strictEqual(home.body.includes("./src/features/results/services/result-insight-service.js"), true, "home page loads the result insight service script");
@@ -521,6 +545,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(appJs.body.includes("window.createPersoraclePersonasPage"), true, "static app.js reads the personas page boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoraclePersonaCardComponent"), true, "static app.js reads the persona card component boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoraclePersonaRecommendationService"), true, "static app.js reads the persona recommendation service boundary");
+    assert.strictEqual(appJs.body.includes("window.createPersoracleResultsPage"), true, "static app.js reads the results page boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleFeedbackCardComponent"), true, "static app.js reads the feedback card component boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleFeedbackService"), true, "static app.js reads the feedback service boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleResultInsightService"), true, "static app.js reads the result insight service boundary");
@@ -576,6 +601,10 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(personaRecommendationServiceJs.statusCode, 200, "persona recommendation service script is served");
     assert.strictEqual(personaRecommendationServiceJs.body.includes("createPersoraclePersonaRecommendationService"), true, "persona recommendation service script exports the persona recommendation service factory");
 
+    const resultsPageJs = await requestText(port, "/src/features/results/pages/results-page.js");
+    assert.strictEqual(resultsPageJs.statusCode, 200, "results page script is served");
+    assert.strictEqual(resultsPageJs.body.includes("createPersoracleResultsPage"), true, "results page script exports the results page factory");
+
     const feedbackCardComponentJs = await requestText(port, "/src/features/results/components/feedback-card.js");
     assert.strictEqual(feedbackCardComponentJs.statusCode, 200, "feedback card component script is served");
     assert.strictEqual(feedbackCardComponentJs.body.includes("createPersoracleFeedbackCardComponent"), true, "feedback card component script exports the feedback card component factory");
@@ -622,6 +651,7 @@ async function main() {
   syntaxCheck(PERSONAS_PAGE_PATH);
   syntaxCheck(PERSONA_CARD_COMPONENT_PATH);
   syntaxCheck(PERSONA_RECOMMENDATION_SERVICE_PATH);
+  syntaxCheck(RESULTS_PAGE_PATH);
   syntaxCheck(FEEDBACK_CARD_COMPONENT_PATH);
   syntaxCheck(FEEDBACK_SERVICE_PATH);
   syntaxCheck(RESULT_INSIGHT_SERVICE_PATH);

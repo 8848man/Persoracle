@@ -98,6 +98,17 @@ const resultInsightService = window.createPersoracleResultInsightService({
   getPersonaDisplayName,
   buildImprovement
 });
+const resultsPage = window.createPersoracleResultsPage({
+  t,
+  escapeHTML,
+  formatEnum,
+  formatDate,
+  getLatestRun,
+  averageSignal,
+  getInsightView,
+  getPersonaById,
+  renderValidationCard
+});
 const personaCardComponent = window.createPersoraclePersonaCardComponent({
   t,
   escapeHTML,
@@ -953,15 +964,8 @@ function renderPersonaCard(persona, source) {
 
 function renderValidation() {
   const project = getActiveProject();
-  const latestRun = getLatestRun(project);
-  if (!latestRun) {
-    els.resultGrid.innerHTML = "";
-    return;
-  }
-  els.resultGrid.innerHTML = latestRun.feedback.map((feedback) => {
-    const persona = getPersonaById(feedback.personaId);
-    return renderValidationCard(feedback, persona, project);
-  }).join("");
+  const rendered = resultsPage.renderResultsPage(project);
+  els.resultGrid.innerHTML = rendered.resultGridHtml;
 }
 
 function renderValidationCard(feedback, persona, project) {
@@ -970,30 +974,10 @@ function renderValidationCard(feedback, persona, project) {
 
 function renderInsightsAndMemos() {
   const project = getActiveProject();
-  const latestRun = getLatestRun(project);
-  const avgSignal = latestRun ? averageSignal(latestRun) : 0;
-  const blockers = latestRun ? latestRun.feedback.filter((item) => item.intent.includes("no") || item.intent === "unsure").length : 0;
-  els.metricStack.innerHTML = `
-    <div><span>${escapeHTML(t("metric.avgSignal"))}</span><strong>${avgSignal}</strong></div>
-    <div><span>${escapeHTML(t("metric.blockers"))}</span><strong>${blockers}</strong></div>
-    <div><span>${escapeHTML(t("metric.insights"))}</span><strong>${project.insights.length}</strong></div>
-  `;
-  els.insightList.innerHTML = project.insights.length ? project.insights.map((insight) => {
-    const view = getInsightView(insight);
-    return `
-      <article class="insight-item">
-        <h3>${escapeHTML(view.claim)}</h3>
-        <p>${escapeHTML(view.recommendedAction)}</p>
-        <span class="status-label">${escapeHTML(t("insight.impact", { value: formatEnum(insight.impact) }))}</span>
-      </article>
-    `;
-  }).join("") : `<article class="insight-item"><h3>${escapeHTML(t("insight.noneTitle"))}</h3><p>${escapeHTML(t("insight.noneCopy"))}</p></article>`;
-  els.memoList.innerHTML = project.memos.length ? project.memos.map((memo) => `
-    <article class="memo-item">
-      <time>${escapeHTML(formatDate(memo.createdAt))}</time>
-      <p>${escapeHTML(memo.content)}</p>
-    </article>
-  `).join("") : "";
+  const rendered = resultsPage.renderResultsPage(project);
+  els.metricStack.innerHTML = rendered.metricStackHtml;
+  els.insightList.innerHTML = rendered.insightListHtml;
+  els.memoList.innerHTML = rendered.memoListHtml;
 }
 
 function renderGlobalMetrics() {
