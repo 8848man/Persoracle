@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Persoracle Signal Lab MVP v1</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body data-view="landing">
+    <div class="app-shell">
+      <header class="topbar">
+        <button class="brand-mark" id="brandHome" type="button">
+          <span class="brand-symbol" aria-hidden="true">P</span>
+          <span>
+            <strong>Persoracle</strong>
+            <small>Signal Lab</small>
+          </span>
+        </button>
+        <nav class="top-actions" aria-label="Workspace actions">
+          <button class="btn secondary" id="goWorkspace" type="button">Workspace</button>
+          <button class="btn secondary" id="languageToggle" type="button">Language</button>
+        </nav>
+      </header>
+
+      <main>
+        <section class="view landing-view" id="landingView" aria-labelledby="heroTitle">
+          <canvas id="signalCanvas" class="signal-canvas" aria-hidden="true"></canvas>
+          <div class="hero-inner">
+            <div class="hero-copy">
+              <p class="eyebrow">Persona evidence console</p>
+              <h1 id="heroTitle">Validate ideas through distinct Persona signals.</h1>
+              <p>
+                Move from project definition to Persona results, follow-up interviews, and decision notes without an account.
+              </p>
+              <div class="hero-actions">
+                <button class="btn primary" id="enterWorkspace" type="button">Enter workspace</button>
+                <button class="btn secondary hero-link" id="landingNewProject" type="button">New project</button>
+              </div>
+            </div>
+            <aside class="signal-console" aria-label="Local signal snapshot">
+              <div>
+                <span>Avg signal</span>
+                <strong id="heroSignal">0</strong>
+              </div>
+              <div>
+                <span>Projects</span>
+                <strong id="heroProjects">0</strong>
+              </div>
+              <div>
+                <span>Insights</span>
+                <strong id="heroInsights">0</strong>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <section class="view workspace-view" id="workspaceView" aria-labelledby="workspaceTitle" hidden>
+          <div class="page-header">
+            <div>
+              <p class="eyebrow">Local workspace</p>
+              <h1 id="workspaceTitle">Projects</h1>
+            </div>
+            <button class="btn primary" id="newProject" type="button">New project</button>
+          </div>
+          <div class="workspace-grid">
+            <section class="project-board" aria-label="Project list">
+              <div id="projectList" class="project-list"></div>
+            </section>
+            <aside class="workspace-summary" aria-label="Workspace summary">
+              <div class="summary-metric">
+                <span>Active project</span>
+                <strong id="activeProjectName">-</strong>
+              </div>
+              <div class="summary-metric">
+                <span>Selected Personas</span>
+                <strong id="workspaceSelected">0</strong>
+              </div>
+              <div class="summary-metric">
+                <span>Latest signal</span>
+                <strong id="workspaceSignal">0</strong>
+              </div>
+              <div class="storage-note">
+                <strong>Browser local</strong>
+                <span>Workspace data stays in this browser until reset.</span>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <section class="view project-view" id="projectView" aria-labelledby="projectShellTitle" hidden>
+          <div class="project-shell">
+            <aside class="project-nav" aria-label="Project steps">
+              <button class="back-button" id="backWorkspace" type="button">Back to workspace</button>
+              <div>
+                <p class="eyebrow">Active project</p>
+                <h2 id="projectShellTitle">Untitled signal</h2>
+              </div>
+              <nav class="step-nav" aria-label="Project flow">
+                <button class="step-button is-active" type="button" data-step="define">
+                  <span>01</span>
+                  <strong>Define</strong>
+                </button>
+                <button class="step-button" type="button" data-step="personas">
+                  <span>02</span>
+                  <strong>Personas</strong>
+                </button>
+                <button class="step-button" type="button" data-step="results">
+                  <span>03</span>
+                  <strong>Results</strong>
+                </button>
+                <button class="step-button" type="button" data-step="interview">
+                  <span>04</span>
+                  <strong>Interview / Memo</strong>
+                </button>
+              </nav>
+              <div class="project-metrics">
+                <div>
+                  <span>Signal</span>
+                  <strong id="projectSignal">0</strong>
+                </div>
+                <div>
+                  <span>Personas</span>
+                  <strong id="projectSelected">0</strong>
+                </div>
+                <div>
+                  <span>Insights</span>
+                  <strong id="projectInsightCount">0</strong>
+                </div>
+              </div>
+            </aside>
+
+            <div class="step-stage">
+              <section class="step-panel is-active" id="defineStep" data-step-panel="define" aria-labelledby="defineTitle">
+                <div class="panel-heading">
+                  <div>
+                    <p class="eyebrow">Step 01</p>
+                    <h2 id="defineTitle">Project definition</h2>
+                  </div>
+                  <button class="btn primary" id="summarizeProject" type="button">
+                    <span>Generate summary</span>
+                    <span class="button-meter" aria-hidden="true"></span>
+                  </button>
+                </div>
+                <div class="input-mode-panel">
+                  <div class="segmented-control" role="group" aria-label="Project input mode">
+                    <button class="mode-toggle is-active" id="structuredMode" type="button" data-input-mode="structured">Structured</button>
+                    <button class="mode-toggle" id="narrativeMode" type="button" data-input-mode="narrative">Narrative</button>
+                  </div>
+                  <div class="input-mode-assist">
+                    <p id="inputModeCopy" class="mode-copy">Use structured fields when the project is already clear.</p>
+                    <button class="btn secondary compact" id="fillExampleBrief" type="button">Use example</button>
+                  </div>
+                </div>
+                <form class="brief-grid" id="briefForm">
+                  <label>
+                    <span>Project title</span>
+                    <input id="projectName" name="projectName" autocomplete="off" />
+                  </label>
+                  <label>
+                    <span>Target audience</span>
+                    <input id="projectAudience" name="projectAudience" autocomplete="off" />
+                  </label>
+                  <label class="wide">
+                    <span>Problem</span>
+                    <textarea id="projectProblem" name="projectProblem" rows="3"></textarea>
+                  </label>
+                  <label class="wide">
+                    <span>Solution / MVP</span>
+                    <textarea id="projectSolution" name="projectSolution" rows="3"></textarea>
+                  </label>
+                  <label>
+                    <span>Pricing or business model</span>
+                    <input id="projectPricing" name="projectPricing" autocomplete="off" />
+                  </label>
+                  <label>
+                    <span>Known alternative</span>
+                    <input id="projectAlternative" name="projectAlternative" autocomplete="off" />
+                  </label>
+                </form>
+                <div class="narrative-brief" id="narrativeBrief">
+                  <label>
+                    <span>Project narrative</span>
+                    <textarea id="projectNarrative" rows="8"></textarea>
+                  </label>
+                  <div class="sync-panel">
+                    <div>
+                      <p class="eyebrow">AI sync filter</p>
+                      <h3 id="syncTitle">Narrative to structured fields</h3>
+                      <p id="syncCopy">The local filter extracts target, problem, solution, pricing, and alternatives from the narrative.</p>
+                    </div>
+                    <div class="sync-actions">
+                      <button class="btn secondary" id="syncNarrative" type="button">Sync fields</button>
+                      <span class="status-label" id="syncStatus">Ready</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="summary-card async-card" id="summaryCard" aria-live="polite"></div>
+                <div class="step-actions">
+                  <button class="btn secondary" id="goPersonaStep" type="button">Next: Personas</button>
+                </div>
+              </section>
+
+              <section class="step-panel" id="personaStep" data-step-panel="personas" aria-labelledby="personaTitle">
+                <div class="panel-heading">
+                  <div>
+                    <p class="eyebrow">Step 02</p>
+                    <h2 id="personaTitle">Recommended Personas</h2>
+                  </div>
+                  <div class="toolbar">
+                    <button class="btn secondary" id="recommendPersonas" type="button">Refresh recommendation</button>
+                    <button class="btn secondary" id="browsePersonaLibrary" type="button">Browse all</button>
+                    <button class="btn secondary" id="openCustomPersona" type="button">Custom</button>
+                  </div>
+                </div>
+                <div class="selection-strip" id="selectionStrip" aria-live="polite"></div>
+                <div id="recommendedPersonaGrid" class="persona-grid compact-grid is-loading">
+                  <div class="persona-skeleton"></div>
+                  <div class="persona-skeleton"></div>
+                  <div class="persona-skeleton"></div>
+                  <div class="persona-skeleton"></div>
+                  <div class="persona-skeleton"></div>
+                </div>
+                <div class="step-actions">
+                  <button class="btn secondary" data-go-step="define" type="button">Back</button>
+                  <button class="btn primary" id="goValidationStep" type="button">Next: Results</button>
+                </div>
+              </section>
+
+              <section class="step-panel" id="resultStep" data-step-panel="results" aria-labelledby="validationTitle">
+                <div class="panel-heading">
+                  <div>
+                    <p class="eyebrow">Step 03</p>
+                    <h2 id="validationTitle">Persona results</h2>
+                  </div>
+                  <button class="btn primary" id="runValidation" type="button">
+                    <span>Run validation</span>
+                    <span class="button-meter" aria-hidden="true"></span>
+                  </button>
+                </div>
+                <div class="progress-panel">
+                  <div class="progress-meta">
+                    <span id="progressStage">Waiting for selected Personas.</span>
+                    <strong id="progressValue">0%</strong>
+                  </div>
+                  <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <span id="progressBar"></span>
+                  </div>
+                </div>
+                <div class="result-grid" id="resultGrid"></div>
+                <div class="step-actions">
+                  <button class="btn secondary" data-go-step="personas" type="button">Back</button>
+                  <button class="btn primary" id="goInterviewStep" type="button">Next: Interview / Memo</button>
+                </div>
+              </section>
+
+              <section class="step-panel" id="interviewStep" data-step-panel="interview" aria-labelledby="insightTitle">
+                <div class="panel-heading">
+                  <div>
+                    <p class="eyebrow">Step 04</p>
+                    <h2 id="insightTitle">Interview / Memo</h2>
+                  </div>
+                  <button class="btn secondary" id="clearInsights" type="button">Clear insights</button>
+                </div>
+                <div class="interview-layout">
+                  <div class="insight-column">
+                    <div class="metric-stack" id="metricStack"></div>
+                    <div class="insight-list" id="insightList"></div>
+                  </div>
+                  <aside class="memo-panel">
+                    <label>
+                      <span>Decision memo</span>
+                      <textarea id="memoInput" rows="7" placeholder="Write a decision note or next validation question."></textarea>
+                    </label>
+                    <button class="btn primary" id="saveMemo" type="button">Save memo</button>
+                    <div class="memo-list" id="memoList"></div>
+                  </aside>
+                </div>
+                <div class="step-actions">
+                  <button class="btn secondary" data-go-step="results" type="button">Back</button>
+                </div>
+              </section>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <dialog id="personaDialog" class="dialog">
+      <form method="dialog" class="dialog-body">
+        <button class="icon-btn dialog-close" value="cancel" aria-label="Close" type="submit">x</button>
+        <div id="personaDialogContent"></div>
+      </form>
+    </dialog>
+
+    <dialog id="libraryDialog" class="dialog library-dialog">
+      <form method="dialog" class="dialog-body">
+        <button class="icon-btn dialog-close" value="cancel" aria-label="Close" type="submit">x</button>
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Persona library</p>
+            <h2>Browse all Personas</h2>
+          </div>
+          <input id="librarySearch" class="search-input" type="search" placeholder="Search library" />
+        </div>
+        <div id="libraryGrid" class="persona-grid library-grid"></div>
+      </form>
+    </dialog>
+
+    <dialog id="customDialog" class="dialog">
+      <form method="dialog" class="dialog-body" id="customPersonaForm">
+        <button class="icon-btn dialog-close" value="cancel" aria-label="Close" type="submit">x</button>
+        <p class="eyebrow">Custom Persona</p>
+        <h2>Create a project-only Persona</h2>
+        <div class="custom-identity-preview" aria-hidden="true">
+          <span class="anonymous-avatar">
+            <span class="anonymous-head"></span>
+            <span class="anonymous-shoulders"></span>
+          </span>
+        </div>
+        <div class="brief-grid">
+          <label>
+            <span>Display name</span>
+            <input id="customName" required />
+          </label>
+          <label>
+            <span>Age band</span>
+            <input id="customAge" placeholder="30s" required />
+          </label>
+          <label>
+            <span>Gender presentation</span>
+            <input id="customGender" placeholder="Nonbinary" required />
+          </label>
+          <label>
+            <span>Occupation/context</span>
+            <input id="customOccupation" required />
+          </label>
+          <label class="wide">
+            <span>Primary goal</span>
+            <textarea id="customGoal" rows="2" required></textarea>
+          </label>
+          <label class="wide">
+            <span>Core pain point</span>
+            <textarea id="customPain" rows="2" required></textarea>
+          </label>
+        </div>
+        <div class="dialog-actions">
+          <button class="btn secondary" value="cancel" type="submit">Cancel</button>
+          <button class="btn primary" id="saveCustomPersona" value="default" type="submit">Create Persona</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="interviewDialog" class="dialog interview-dialog">
+      <form method="dialog" class="dialog-body">
+        <button class="icon-btn dialog-close" value="cancel" aria-label="Close" type="submit">x</button>
+        <div id="interviewHeader"></div>
+        <div class="message-list" id="messageList"></div>
+        <div class="interview-composer">
+          <input id="interviewInput" autocomplete="off" placeholder="Ask a follow-up question" />
+          <button class="btn primary" id="sendInterview" type="button">Ask</button>
+        </div>
+        <div class="dialog-actions">
+          <button class="btn secondary" id="closeInterview" type="button">Close & summarize</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="./app.js" defer></script>
+  </body>
+</html>

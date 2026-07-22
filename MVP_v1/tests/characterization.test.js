@@ -1,0 +1,254 @@
+const assert = require("assert");
+const fs = require("fs");
+const http = require("http");
+const path = require("path");
+const { execFileSync, spawn } = require("child_process");
+const vm = require("vm");
+
+const MVP_ROOT = path.resolve(__dirname, "..");
+const APP_PATH = path.join(MVP_ROOT, "app.js");
+const SERVER_PATH = path.join(MVP_ROOT, "server.js");
+
+class ClassList {
+  constructor() {
+    this.values = new Set();
+  }
+
+  add(...items) {
+    items.forEach((item) => this.values.add(item));
+  }
+
+  remove(...items) {
+    items.forEach((item) => this.values.delete(item));
+  }
+
+  toggle(item, force) {
+    if (force) this.values.add(item);
+    else this.values.delete(item);
+  }
+
+  contains(item) {
+    return this.values.has(item);
+  }
+}
+
+class FakeNode {
+  constructor() {
+    this.classList = new ClassList();
+    this.innerHTML = "";
+    this.textContent = "";
+    this.disabled = false;
+    this.attrs = {};
+    this.value = "";
+  }
+
+  setAttribute(key, value) {
+    this.attrs[key] = value;
+  }
+
+  addEventListener() {}
+
+  querySelector() {
+    return null;
+  }
+}
+
+function syntaxCheck(filePath) {
+  execFileSync(process.execPath, ["--check", filePath], { stdio: "pipe" });
+}
+
+async function exerciseAppCharacterization() {
+  const appCode = fs.readFileSync(APP_PATH, "utf8");
+  const storage = new Map();
+  const context = {
+    console,
+    navigator: { language: "ko-KR" },
+    localStorage: {
+      getItem: (key) => (storage.has(key) ? storage.get(key) : null),
+      setItem: (key, value) => storage.set(key, String(value)),
+      removeItem: (key) => storage.delete(key)
+    },
+    document: {
+      addEventListener: () => {},
+      getElementById: () => null,
+      querySelectorAll: () => [],
+      body: { classList: new ClassList() }
+    },
+    window: {
+      matchMedia: () => ({ matches: false }),
+      setTimeout,
+      clearTimeout,
+      location: {
+        protocol: "http:",
+        hostname: "127.0.0.1",
+        origin: "http://127.0.0.1"
+      }
+    },
+    setTimeout,
+    clearTimeout,
+    fetch: async () => ({ ok: false }),
+    assert,
+    FakeNode
+  };
+  context.window.window = context.window;
+  context.window.document = context.document;
+  context.window.navigator = context.navigator;
+  context.window.fetch = context.fetch;
+
+  vm.createContext(context);
+  const testScript = `
+${appCode}
+(async () => {
+  activeLanguage = "ko";
+  state.preferences.lang = "ko";
+
+  els.summaryCard = new FakeNode();
+  els.toast = new FakeNode();
+  els.personaDialog = { open: false };
+  els.libraryDialog = { open: false };
+  els.customDialog = { open: false };
+  els.interviewDialog = { open: false };
+
+  renderPersonas = () => {};
+  renderProjectChrome = () => {};
+  renderWorkspace = () => {};
+  renderInputMode = () => {};
+
+  const blank = createProject();
+  blank.name = t("project.untitled");
+  blank.audience = "";
+  blank.problem = "";
+  blank.solution = "";
+  blank.pricing = "";
+  blank.alternative = "";
+  blank.narrative = "";
+  blank.summary = null;
+  state.projects = [blank];
+  state.activeProjectId = blank.id;
+
+  renderSummary();
+  assert.strictEqual(els.summaryCard.classList.contains("is-empty"), true, "empty summary keeps an explicit empty state");
+  assert.strictEqual(els.summaryCard.innerHTML.includes(t("summary.generateCta")), true, "empty summary shows a generate CTA");
+  assert.strictEqual(els.summaryCard.innerHTML.includes("skeleton-block"), false, "empty summary is not rendered as a skeleton");
+  assert.strictEqual(Boolean(canGenerateSummary(blank)), false, "blank project cannot generate a summary");
+
+  await runSummaryGeneration();
+  assert.strictEqual(blank.summary, null, "blocked summary generation does not mutate summary");
+  assert.strictEqual(els.toast.textContent, t("toast.summaryUnavailable"), "blank summary generation explains missing input");
+
+  blank.problem = "Users cannot find suitable spaces.";
+  blank.solution = "A marketplace for short-term space rental.";
+  assert.strictEqual(canGenerateSummary(blank), true, "problem and solution are enough for summary generation");
+
+  const persona = getPersonaById("PP-020", blank);
+  assert.notStrictEqual(getPersonaLocalizedField(persona, "name"), persona.name, "preset persona display name is localized");
+
+  blank.selectedPersonaIds = ["PP-001", "PP-002", "PP-003", "PP-004", "PP-005"];
+  togglePersona("PP-006");
+  assert.deepStrictEqual(blank.selectedPersonaIds, ["PP-001", "PP-002", "PP-003", "PP-004", "PP-005"], "persona selection stays capped at five");
+  assert.strictEqual(els.toast.textContent, t("toast.limit"), "selection cap shows the existing limit toast");
+
+  summaryGenerationActive = true;
+  renderSummary();
+  assert.strictEqual(els.summaryCard.classList.contains("is-loading"), true, "active summary generation uses loading state");
+  assert.strictEqual(els.summaryCard.innerHTML.includes("skeleton-block"), true, "active summary generation renders skeleton content");
+})()
+`;
+  await vm.runInContext(testScript, context, { timeout: 10000 });
+}
+
+function requestJson(port, pathname) {
+  return new Promise((resolve, reject) => {
+    const request = http.get({ hostname: "127.0.0.1", port, path: pathname, timeout: 2000 }, (response) => {
+      let body = "";
+      response.setEncoding("utf8");
+      response.on("data", (chunk) => {
+        body += chunk;
+      });
+      response.on("end", () => {
+        try {
+          resolve({ statusCode: response.statusCode, body: JSON.parse(body) });
+        } catch (error) {
+          reject(error);
+        }
+      });
+    });
+    request.on("error", reject);
+    request.on("timeout", () => {
+      request.destroy(new Error("request timed out"));
+    });
+  });
+}
+
+function requestText(port, pathname) {
+  return new Promise((resolve, reject) => {
+    const request = http.get({ hostname: "127.0.0.1", port, path: pathname, timeout: 2000 }, (response) => {
+      let body = "";
+      response.setEncoding("utf8");
+      response.on("data", (chunk) => {
+        body += chunk;
+      });
+      response.on("end", () => {
+        resolve({ statusCode: response.statusCode, body });
+      });
+    });
+    request.on("error", reject);
+    request.on("timeout", () => {
+      request.destroy(new Error("request timed out"));
+    });
+  });
+}
+
+async function waitForServer(port) {
+  let lastError = null;
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    try {
+      return await requestJson(port, "/api/health");
+    } catch (error) {
+      lastError = error;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }
+  throw lastError || new Error("server did not start");
+}
+
+async function exerciseServerCharacterization() {
+  const port = 41000 + Math.floor(Math.random() * 10000);
+  const child = spawn(process.execPath, [SERVER_PATH], {
+    cwd: MVP_ROOT,
+    env: {
+      ...process.env,
+      PERSORACLE_LOCAL_PORT: String(port),
+      GEMINI_API_KEY: "",
+      GEMINI_MODEL: "gemini-2.5-flash"
+    },
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+
+  try {
+    const health = await waitForServer(port);
+    assert.strictEqual(health.statusCode, 200, "health endpoint returns 200");
+    assert.strictEqual(health.body.ok, true, "health endpoint reports ok");
+    assert.strictEqual(health.body.model, "gemini-2.5-flash", "health endpoint preserves default Gemini model");
+    assert.strictEqual(typeof health.body.hasKey, "boolean", "health endpoint reports Gemini key availability as a boolean");
+
+    const appJs = await requestText(port, "/app.js");
+    assert.strictEqual(appJs.statusCode, 200, "static app.js is served");
+    assert.strictEqual(appJs.body.includes("persoracle.signalLab.mvp.v1"), true, "static app.js contains the localStorage key");
+  } finally {
+    child.kill();
+  }
+}
+
+async function main() {
+  syntaxCheck(APP_PATH);
+  syntaxCheck(SERVER_PATH);
+  await exerciseAppCharacterization();
+  await exerciseServerCharacterization();
+  console.log("MVP v1 characterization checks passed.");
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

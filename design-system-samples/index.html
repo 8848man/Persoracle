@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Persoracle Design System Samples</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="theme-lab">
+    <header class="topbar" aria-label="Sample selector">
+      <a class="brand-mark" href="#lab" aria-label="Persoracle samples home">
+        <span class="brand-symbol">P</span>
+        <span>Persoracle Systems</span>
+      </a>
+      <nav class="sample-tabs" aria-label="Design concepts">
+        <button class="tab-button is-active" type="button" data-target="lab" aria-selected="true">
+          Signal Lab
+        </button>
+        <button class="tab-button" type="button" data-target="theatre" aria-selected="false">
+          Persona Theatre
+        </button>
+        <button class="tab-button" type="button" data-target="atlas" aria-selected="false">
+          Decision Atlas
+        </button>
+      </nav>
+    </header>
+
+    <main>
+      <section class="policy-band" aria-labelledby="loading-policy-title">
+        <div class="section-inner">
+          <div class="policy-header">
+            <p class="eyebrow">Common loading policy</p>
+            <h2 id="loading-policy-title">Skeleton for static containers, progress for active work.</h2>
+          </div>
+          <div class="policy-grid">
+            <article class="policy-item">
+              <span class="policy-code">LP-01</span>
+              <h3>Async containers</h3>
+              <p>Render a layout-matched skeleton before AI or API content arrives.</p>
+            </article>
+            <article class="policy-item">
+              <span class="policy-code">LP-02</span>
+              <h3>Active operations</h3>
+              <p>Use determinate progress when work has stages; use queued state when it does not.</p>
+            </article>
+            <article class="policy-item">
+              <span class="policy-code">LP-03</span>
+              <h3>Buttons</h3>
+              <p>Busy buttons remain stable in size, disable repeat input, and show inline progress.</p>
+            </article>
+            <article class="policy-item">
+              <span class="policy-code">LP-04</span>
+              <h3>Dialogs</h3>
+              <p>Blocking choices use dialogs; non-blocking AI work stays in the page flow.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="lab" class="concept-panel is-active" data-concept="lab" aria-labelledby="lab-title">
+        <canvas class="scene-canvas" data-scene="lab" aria-hidden="true"></canvas>
+        <div class="hero-content">
+          <p class="eyebrow">Concept 01</p>
+          <h1 id="lab-title">Persoracle Signal Lab</h1>
+          <p class="hero-copy">
+            A precise research-console look for teams that want Persona evidence, not generic advice.
+          </p>
+          <div class="hero-actions">
+            <button class="btn primary run-demo" type="button" data-sample="lab">
+              <span>Run validation</span>
+              <span class="button-meter" aria-hidden="true"></span>
+            </button>
+            <button class="btn secondary open-dialog" type="button" data-dialog="lab">Review persona</button>
+            <button class="icon-btn toggle-motion" type="button" aria-label="Toggle animation" title="Toggle animation">
+              <span aria-hidden="true">||</span>
+            </button>
+          </div>
+        </div>
+        <div class="sample-surface">
+          <div class="sample-layout lab-layout">
+            <aside class="control-panel">
+              <p class="panel-label">Project signal</p>
+              <h2>AI landing page validation</h2>
+              <div class="metric-stack">
+                <div>
+                  <span>Persona fit</span>
+                  <strong>78</strong>
+                </div>
+                <div>
+                  <span>Risk clarity</span>
+                  <strong>64</strong>
+                </div>
+                <div>
+                  <span>Intent delta</span>
+                  <strong>+18</strong>
+                </div>
+              </div>
+            </aside>
+            <div class="async-card async-zone" data-zone="lab">
+              <div class="skeleton-block wide"></div>
+              <div class="skeleton-row">
+                <span></span>
+                <span></span>
+              </div>
+              <div class="skeleton-block"></div>
+              <div class="skeleton-list">
+                <span></span>
+                <span></span>
+                <span></span>
+              </div>
+            </div>
+            <div class="progress-panel">
+              <span class="progress-label">Validation progress</span>
+              <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <span style="width: 0%"></span>
+              </div>
+              <p class="progress-copy">Waiting for the next validation run.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="theatre" class="concept-panel" data-concept="theatre" aria-labelledby="theatre-title">
+        <canvas class="scene-canvas" data-scene="theatre" aria-hidden="true"></canvas>
+        <div class="hero-content hero-centered">
+          <p class="eyebrow">Concept 02</p>
+          <h1 id="theatre-title">Persoracle Persona Theatre</h1>
+          <p class="hero-copy">
+            A vivid staged-feedback system where each Persona has a distinct voice, objection, and buying trigger.
+          </p>
+          <div class="hero-actions">
+            <button class="btn primary run-demo" type="button" data-sample="theatre">
+              <span>Start panel</span>
+              <span class="button-meter" aria-hidden="true"></span>
+            </button>
+            <button class="btn secondary open-dialog" type="button" data-dialog="theatre">Open script</button>
+            <button class="icon-btn toggle-motion" type="button" aria-label="Toggle animation" title="Toggle animation">
+              <span aria-hidden="true">||</span>
+            </button>
+          </div>
+        </div>
+        <div class="sample-surface theatre-surface">
+          <div class="persona-row">
+            <article class="persona-ticket">
+              <span class="seat-code">A1</span>
+              <h2>Startup CTO</h2>
+              <p>Wants integration speed and low operational drag.</p>
+            </article>
+            <article class="persona-ticket">
+              <span class="seat-code">B4</span>
+              <h2>Working Mom</h2>
+              <p>Needs proof that this saves time without extra setup.</p>
+            </article>
+            <article class="persona-ticket">
+              <span class="seat-code">C2</span>
+              <h2>College Student</h2>
+              <p>Price sensitivity rises before trust is established.</p>
+            </article>
+          </div>
+          <div class="async-card async-zone" data-zone="theatre">
+            <div class="skeleton-block wide"></div>
+            <div class="skeleton-list">
+              <span></span>
+              <span></span>
+              <span></span>
+            </div>
+          </div>
+          <div class="progress-panel">
+            <span class="progress-label">Panel progress</span>
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <span style="width: 0%"></span>
+            </div>
+            <p class="progress-copy">The stage is ready.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="atlas" class="concept-panel" data-concept="atlas" aria-labelledby="atlas-title">
+        <canvas class="scene-canvas" data-scene="atlas" aria-hidden="true"></canvas>
+        <div class="hero-content">
+          <p class="eyebrow">Concept 03</p>
+          <h1 id="atlas-title">Persoracle Decision Atlas</h1>
+          <p class="hero-copy">
+            A dense product-analysis workspace for scanning objections, confidence, and next actions.
+          </p>
+          <div class="hero-actions">
+            <button class="btn primary run-demo" type="button" data-sample="atlas">
+              <span>Map insights</span>
+              <span class="button-meter" aria-hidden="true"></span>
+            </button>
+            <button class="btn secondary open-dialog" type="button" data-dialog="atlas">Inspect source</button>
+            <button class="icon-btn toggle-motion" type="button" aria-label="Toggle animation" title="Toggle animation">
+              <span aria-hidden="true">||</span>
+            </button>
+          </div>
+        </div>
+        <div class="sample-surface atlas-surface">
+          <div class="atlas-grid">
+            <article class="atlas-cell high">
+              <span>High intent</span>
+              <strong>12</strong>
+            </article>
+            <article class="atlas-cell mid">
+              <span>Needs proof</span>
+              <strong>9</strong>
+            </article>
+            <article class="atlas-cell low">
+              <span>Rejects price</span>
+              <strong>5</strong>
+            </article>
+            <article class="atlas-cell neutral">
+              <span>Unknowns</span>
+              <strong>7</strong>
+            </article>
+          </div>
+          <div class="async-card async-zone" data-zone="atlas">
+            <div class="skeleton-block wide"></div>
+            <div class="skeleton-row">
+              <span></span>
+              <span></span>
+              <span></span>
+            </div>
+            <div class="skeleton-block"></div>
+          </div>
+          <div class="progress-panel">
+            <span class="progress-label">Insight mapping</span>
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <span style="width: 0%"></span>
+            </div>
+            <p class="progress-copy">Awaiting evidence scan.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <dialog class="sample-dialog" id="sampleDialog">
+      <form method="dialog">
+        <button class="dialog-close" value="close" aria-label="Close dialog" title="Close">x</button>
+        <p class="eyebrow dialog-kicker">Persona review</p>
+        <h2 id="dialogTitle">Review Persona</h2>
+        <p id="dialogCopy">
+          This dialog is updated by each design concept.
+        </p>
+        <div class="dialog-actions">
+          <button class="btn secondary" value="cancel">Cancel</button>
+          <button class="btn primary" value="confirm">Accept</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="./script.js"></script>
+  </body>
+</html>
