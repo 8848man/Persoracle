@@ -383,6 +383,16 @@ After every completed loop, the agent MUST append a new record to this section a
 - [x] Phase Report checklist completed.
 - [x] Next Phase checklist completed with `Phase 11` continuation for remaining project/summary and interview/results workflow extraction selected next.
 
+### Loop Record: 2026-07-22 / `Phase 11: Interview Workflow Boundary`
+
+- [x] Planning checklist completed for `Phase 11: Frontend Feature Completion Audit`, scoped to moving interview session orchestration and memo-save flow out of `MVP_v1\src\app\runtime.js` into the interview feature.
+- [x] Implementation checklist completed with `MVP_v1\src\features\interview\services\interview-workflow.js` added as the interview feature workflow boundary, while runtime preserved the same public function names through delegation wrappers only.
+- [x] Validation checklist completed with `node MVP_v1\tests\characterization.test.js`, `node --check MVP_v1\src\app\runtime.js`, `node --check MVP_v1\src\features\interview\services\interview-workflow.js`, full `MVP_v1/**/*.js` syntax checks, `git diff --check`, plus a static runtime probe confirming the interview workflow script is served and loaded from `/`.
+- [x] Architecture Review checklist completed with interview dialog flow, follow-up request sequencing, interview summary persistence, and memo-save behavior moved into the interview feature layer without changing DOM or API behavior.
+- [x] Commit Readiness checklist completed and ready to commit as `refactor: extract interview workflow`.
+- [x] Phase Report checklist completed.
+- [x] Next Phase checklist completed with `Phase 11` continuation for remaining results validation and project/summary workflow extraction selected next.
+
 ## 1. Planning Checklist
 
 - [ ] Read `architecture-transformation/00_master_plan.md`.

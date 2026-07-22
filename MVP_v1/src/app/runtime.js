@@ -240,6 +240,30 @@ const interviewPage = window.createPersoracleInterviewPage({
   getFeedbackView,
   getPersonaDisplayName
 });
+const interviewWorkflow = window.createPersoracleInterviewWorkflow({
+  els,
+  t,
+  interviewPage,
+  interviewService,
+  projectStore,
+  showToast,
+  showDialog,
+  showProgressToast,
+  hideProgressToast,
+  setButtonBusy,
+  setStep,
+  saveState,
+  renderInsightsAndMemos,
+  getActiveProject,
+  getPersonaById,
+  getPersonaDisplayName,
+  getFeedbackView,
+  getLatestRun,
+  getCurrentInterview: () => currentInterview,
+  setCurrentInterview: (interview) => {
+    currentInterview = interview;
+  }
+});
 const summaryCardComponent = window.createPersoracleSummaryCardComponent({
   t,
   escapeHTML,
@@ -1220,59 +1244,15 @@ function createCustomPersonaFrom(source) {
 }
 
 function openInterview(personaId) {
-  const project = getActiveProject();
-  const latestRun = getLatestRun(project);
-  const feedback = latestRun && latestRun.feedback.find((item) => item.personaId === personaId);
-  const persona = getPersonaById(personaId);
-  if (!feedback || !persona) return;
-  const displayName = getPersonaDisplayName(persona, project);
-  currentInterview = {
-    projectId: project.id,
-    personaId,
-    feedbackId: feedback.id,
-    messages: [
-      { role: "persona", content: t("interview.start", { name: displayName, question: getFeedbackView(feedback, persona, project).unansweredQuestion }) }
-    ]
-  };
-  renderInterview(feedback, persona);
-  showDialog(els.interviewDialog);
-  els.interviewInput.focus();
+  interviewWorkflow.openInterview(personaId);
 }
 
 function renderInterview(feedback, persona) {
-  const project = getActiveProject();
-  const rendered = interviewPage.renderInterviewPage(feedback, persona, project, currentInterview.messages);
-  els.interviewHeader.innerHTML = rendered.headerHtml;
-  els.messageList.innerHTML = rendered.messageListHtml;
-  els.messageList.classList.toggle("is-compact", rendered.isCompact);
-  els.messageList.scrollTop = els.messageList.scrollHeight;
+  interviewWorkflow.renderInterview(feedback, persona);
 }
 
 async function sendInterviewMessage() {
-  if (!currentInterview) return;
-  const question = els.interviewInput.value.trim();
-  if (!question) return;
-  const project = getActiveProject();
-  const latestRun = getLatestRun(project);
-  const feedback = latestRun.feedback.find((item) => item.personaId === currentInterview.personaId);
-  const persona = getPersonaById(currentInterview.personaId);
-  currentInterview.messages.push({ role: "user", content: question });
-  const displayName = getPersonaDisplayName(persona, project);
-  const pendingMessage = { role: "persona", content: t("interview.thinking", { name: displayName }), pending: true };
-  currentInterview.messages.push(pendingMessage);
-  els.interviewInput.value = "";
-  renderInterview(feedback, persona);
-  setButtonBusy(els.sendInterview, true);
-  els.interviewInput.disabled = true;
-  const messages = currentInterview.messages
-    .filter((message) => !message.pending)
-    .map((message) => ({ role: message.role, content: message.content }));
-  pendingMessage.content = await interviewService.requestInterviewReply(question, persona, feedback, project, messages);
-  delete pendingMessage.pending;
-  setButtonBusy(els.sendInterview, false);
-  els.interviewInput.disabled = false;
-  renderInterview(feedback, persona);
-  els.interviewInput.focus();
+  await interviewWorkflow.sendInterviewMessage();
 }
 
 function normalizeInterviewReply(input) {
@@ -1284,67 +1264,19 @@ function buildInterviewReply(question, persona, feedback, project) {
 }
 
 async function closeInterviewWithSummary() {
-  if (!currentInterview) return;
-  const project = getActiveProject();
-  const persona = getPersonaById(currentInterview.personaId);
-  const latestRun = getLatestRun(project);
-  const feedback = latestRun.feedback.find((item) => item.personaId === currentInterview.personaId);
-  const messages = currentInterview.messages.map((message) => ({ role: message.role, content: message.content }));
-  setButtonBusy(els.closeInterview, true);
-  setButtonBusy(els.sendInterview, true);
-  els.interviewInput.disabled = true;
-  showProgressToast(t("toast.interviewSummarizing"));
-  try {
-    const summary = await interviewService.requestInterviewSummary(currentInterview, persona, feedback, project, messages);
-    project.interviewSummaries.unshift(summary);
-    project.insights.unshift({
-      id: `ins-${Date.now()}-interview`,
-      kind: "interview",
-      projectId: project.id,
-      sourceType: "interview",
-      personaIds: [persona.id],
-      claim: summary.insightClaim || t("insight.interviewClaim", { name: getPersonaDisplayName(persona, project) }),
-      evidence: summary.evidence || [summary.summary, summary.strongestRemainingObjection],
-      impact: summary.impact || "medium",
-      confidence: summary.confidence || feedback.confidence,
-      recommendedAction: summary.recommendedAction || summary.recommendedNextEdit,
-      status: "new"
-    });
-    currentInterview = null;
-    saveState();
-    els.interviewDialog.close();
-    setStep("interview");
-    showToast(t("toast.interviewSummary"));
-  } finally {
-    hideProgressToast();
-    setButtonBusy(els.closeInterview, false);
-    setButtonBusy(els.sendInterview, false);
-    els.interviewInput.disabled = false;
-  }
+  await interviewWorkflow.closeInterviewWithSummary();
 }
 
 function buildLocalInterviewSummary(interview, persona, feedback, project) {
-  return interviewService.buildLocalInterviewSummary(interview, persona, feedback, project);
+  return interviewWorkflow.buildLocalInterviewSummary(interview, persona, feedback, project);
 }
 
 function normalizeInterviewSummary(input, interview, persona, feedback, project) {
-  return interviewService.normalizeInterviewSummary(input, interview, persona, feedback, project);
+  return interviewWorkflow.normalizeInterviewSummary(input, interview, persona, feedback, project);
 }
 
 function saveMemo() {
-  const content = els.memoInput.value.trim();
-  if (!content) return;
-  const project = getActiveProject();
-  project.memos.unshift({
-    id: `memo-${Date.now()}`,
-    content,
-    createdAt: new Date().toISOString()
-  });
-  els.memoInput.value = "";
-  projectStore.touchProject(project);
-  saveState();
-  renderInsightsAndMemos();
-  showToast(t("toast.memoSaved"));
+  interviewWorkflow.saveMemo();
 }
 
 function hydratePersonaLibrary() {
