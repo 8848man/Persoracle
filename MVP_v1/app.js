@@ -139,6 +139,12 @@ const interviewService = window.createPersoracleInterviewService({
   getFeedbackView,
   normalizeEnum
 });
+const interviewPage = window.createPersoracleInterviewPage({
+  t,
+  escapeHTML,
+  getFeedbackView,
+  getPersonaDisplayName
+});
 const summaryCardComponent = window.createPersoracleSummaryCardComponent({
   t,
   escapeHTML,
@@ -1719,17 +1725,10 @@ function openInterview(personaId) {
 
 function renderInterview(feedback, persona) {
   const project = getActiveProject();
-  const view = getFeedbackView(feedback, persona, project);
-  const displayName = getPersonaDisplayName(persona, project);
-  els.interviewHeader.innerHTML = `
-    <p class="eyebrow">${escapeHTML(persona.id)} ${escapeHTML(t("interview.followUp"))}</p>
-    <h2>${escapeHTML(displayName)}</h2>
-    <p>${escapeHTML(view.verdict)}</p>
-  `;
-  els.messageList.innerHTML = currentInterview.messages.map((message) => `
-    <div class="message ${message.role === "user" ? "user" : "persona"}">${escapeHTML(message.content)}</div>
-  `).join("");
-  els.messageList.classList.toggle("is-compact", currentInterview.messages.length <= 1);
+  const rendered = interviewPage.renderInterviewPage(feedback, persona, project, currentInterview.messages);
+  els.interviewHeader.innerHTML = rendered.headerHtml;
+  els.messageList.innerHTML = rendered.messageListHtml;
+  els.messageList.classList.toggle("is-compact", rendered.isCompact);
   els.messageList.scrollTop = els.messageList.scrollHeight;
 }
 

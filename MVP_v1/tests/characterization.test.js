@@ -23,6 +23,7 @@ const RESULTS_PAGE_PATH = path.join(MVP_ROOT, "src", "features", "results", "pag
 const FEEDBACK_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "results", "components", "feedback-card.js");
 const FEEDBACK_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "results", "services", "feedback-service.js");
 const RESULT_INSIGHT_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "results", "services", "result-insight-service.js");
+const INTERVIEW_PAGE_PATH = path.join(MVP_ROOT, "src", "features", "interview", "pages", "interview-page.js");
 const INTERVIEW_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "interview", "services", "interview-service.js");
 const SUMMARY_PAGE_PATH = path.join(MVP_ROOT, "src", "features", "summary", "pages", "summary-page.js");
 const SUMMARY_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "summary", "components", "summary-card.js");
@@ -95,6 +96,7 @@ async function exerciseAppCharacterization() {
   const feedbackCardComponentCode = fs.readFileSync(FEEDBACK_CARD_COMPONENT_PATH, "utf8");
   const feedbackServiceCode = fs.readFileSync(FEEDBACK_SERVICE_PATH, "utf8");
   const resultInsightServiceCode = fs.readFileSync(RESULT_INSIGHT_SERVICE_PATH, "utf8");
+  const interviewPageCode = fs.readFileSync(INTERVIEW_PAGE_PATH, "utf8");
   const interviewServiceCode = fs.readFileSync(INTERVIEW_SERVICE_PATH, "utf8");
   const summaryPageCode = fs.readFileSync(SUMMARY_PAGE_PATH, "utf8");
   const summaryCardComponentCode = fs.readFileSync(SUMMARY_CARD_COMPONENT_PATH, "utf8");
@@ -153,6 +155,7 @@ ${resultsPageCode}
 ${feedbackCardComponentCode}
 ${feedbackServiceCode}
 ${resultInsightServiceCode}
+${interviewPageCode}
 ${interviewServiceCode}
 ${summaryPageCode}
 ${summaryCardComponentCode}
@@ -184,6 +187,8 @@ ${appCode}
   els.metricStack = new FakeNode();
   els.insightList = new FakeNode();
   els.memoList = new FakeNode();
+  els.interviewHeader = new FakeNode();
+  els.messageList = new FakeNode();
 
   renderInputMode = () => {};
 
@@ -395,6 +400,20 @@ ${appCode}
   }, persona, normalizedFeedback[0], blank);
   assert.strictEqual(normalizedInterviewSummary.summary, "Conversation summary", "interview summary normalization preserves provider summary");
   assert.deepStrictEqual(normalizedInterviewSummary.evidence, ["Quote one"], "interview summary normalization preserves provider evidence");
+  currentInterview = {
+    personaId: persona.id,
+    messages: [
+      { role: "user", content: "Would you try it?" },
+      { role: "persona", content: "Only with clearer proof." }
+    ]
+  };
+  const interviewView = interviewPage.renderInterviewPage(normalizedFeedback[0], persona, blank, currentInterview.messages);
+  assert.strictEqual(interviewView.headerHtml.includes(t("interview.followUp")), true, "interview page rendering preserves the follow-up header");
+  assert.strictEqual(interviewView.messageListHtml.includes("message user"), true, "interview page rendering preserves user messages");
+  assert.strictEqual(interviewView.isCompact, false, "interview page rendering preserves compact-mode threshold");
+  renderInterview(normalizedFeedback[0], persona);
+  assert.strictEqual(els.interviewHeader.innerHTML.includes(t("interview.followUp")), true, "interview DOM rendering still mounts the header");
+  assert.strictEqual(els.messageList.innerHTML.includes("message persona"), true, "interview DOM rendering still mounts persona messages");
   const run = {
     feedback: [normalizedFeedback[0], { ...normalizedFeedback[0], personaId: "PP-021", personaDisplayName: "Security Lead", score: 41, rejectReason: "Needs proof", unansweredQuestion: "What risk is reduced?", improvement: "Show stronger proof", confidence: "high" }]
   };
@@ -531,6 +550,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes("./src/features/results/components/feedback-card.js"), true, "home page loads the feedback card component script");
     assert.strictEqual(home.body.includes("./src/features/results/services/feedback-service.js"), true, "home page loads the feedback service script");
     assert.strictEqual(home.body.includes("./src/features/results/services/result-insight-service.js"), true, "home page loads the result insight service script");
+    assert.strictEqual(home.body.includes("./src/features/interview/pages/interview-page.js"), true, "home page loads the interview page script");
     assert.strictEqual(home.body.includes("./src/features/interview/services/interview-service.js"), true, "home page loads the interview service script");
     assert.strictEqual(home.body.includes("./src/features/summary/pages/summary-page.js"), true, "home page loads the summary page script");
     assert.strictEqual(home.body.includes("./src/features/summary/components/summary-card.js"), true, "home page loads the summary card component script");
@@ -549,6 +569,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(appJs.body.includes("window.createPersoracleFeedbackCardComponent"), true, "static app.js reads the feedback card component boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleFeedbackService"), true, "static app.js reads the feedback service boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleResultInsightService"), true, "static app.js reads the result insight service boundary");
+    assert.strictEqual(appJs.body.includes("window.createPersoracleInterviewPage"), true, "static app.js reads the interview page boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleInterviewService"), true, "static app.js reads the interview service boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleSummaryPage"), true, "static app.js reads the summary page boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleSummaryCardComponent"), true, "static app.js reads the summary card component boundary");
@@ -617,6 +638,10 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(resultInsightServiceJs.statusCode, 200, "result insight service script is served");
     assert.strictEqual(resultInsightServiceJs.body.includes("createPersoracleResultInsightService"), true, "result insight service script exports the result insight service factory");
 
+    const interviewPageJs = await requestText(port, "/src/features/interview/pages/interview-page.js");
+    assert.strictEqual(interviewPageJs.statusCode, 200, "interview page script is served");
+    assert.strictEqual(interviewPageJs.body.includes("createPersoracleInterviewPage"), true, "interview page script exports the interview page factory");
+
     const interviewServiceJs = await requestText(port, "/src/features/interview/services/interview-service.js");
     assert.strictEqual(interviewServiceJs.statusCode, 200, "interview service script is served");
     assert.strictEqual(interviewServiceJs.body.includes("createPersoracleInterviewService"), true, "interview service script exports the interview service factory");
@@ -655,6 +680,7 @@ async function main() {
   syntaxCheck(FEEDBACK_CARD_COMPONENT_PATH);
   syntaxCheck(FEEDBACK_SERVICE_PATH);
   syntaxCheck(RESULT_INSIGHT_SERVICE_PATH);
+  syntaxCheck(INTERVIEW_PAGE_PATH);
   syntaxCheck(INTERVIEW_SERVICE_PATH);
   syntaxCheck(SUMMARY_PAGE_PATH);
   syntaxCheck(SUMMARY_CARD_COMPONENT_PATH);
