@@ -153,6 +153,16 @@ After every completed loop, the agent MUST append a new record to this section a
 - [x] Phase Report checklist completed.
 - [x] Next Phase checklist completed with project-sync heuristic, persona-detail enrichment, result-metrics, and interview fallback reply boundaries identified as the next candidate set.
 
+### Loop Record: 2026-07-22 / `Phase 8: Results Insight Service Boundary`
+
+- [x] Planning checklist completed for `Phase 8: Frontend API Client and Service Boundary`, scoped to results insight and metric rules only.
+- [x] Implementation checklist completed without feature, UX, API response, prompt, DOM structure, or localStorage changes.
+- [x] Validation checklist completed with `node MVP_v1\tests\characterization.test.js`, `node --check MVP_v1\app.js`, `node --check MVP_v1\server.js`, `node --check MVP_v1\src\features\results\services\result-insight-service.js`, `node --check MVP_v1\tests\characterization.test.js`, full `MVP_v1/**/*.js` syntax checks, `git diff --check`, characterization runtime probes for `/`, `/app.js`, and `/src/features/results/services/result-insight-service.js`, plus a result-insight-service equivalence probe confirming `extractInsights`, `getInsightView`, `estimateProjectCompleteness`, `getProjectSignal`, `averageSignal`, and `getLatestRun` remain aligned with `HEAD:MVP_v1/app.js`.
+- [x] Architecture Review checklist completed with results insight extraction, insight display shaping, validation-run signal metrics, and latest-run lookup moved from `app.js` into `src/features/results/services/result-insight-service.js`, while `app.js` retained rendering and validation flow orchestration only.
+- [x] Commit Readiness checklist completed for this phase with the results insight feature service boundary change set only.
+- [x] Phase Report checklist completed.
+- [x] Next Phase checklist completed with project-sync heuristic, persona-detail enrichment, and interview fallback reply boundaries identified as the next candidate set.
+
 ## 1. Planning Checklist
 
 - [ ] Read `architecture-transformation/00_master_plan.md`.

@@ -77,6 +77,13 @@ const feedbackService = window.createPersoracleFeedbackService({
   getPersonaLocalizedField,
   getActiveProject
 });
+const resultInsightService = window.createPersoracleResultInsightService({
+  t,
+  clamp,
+  getPersonaById,
+  getPersonaDisplayName,
+  buildImprovement
+});
 const interviewService = window.createPersoracleInterviewService({
   t,
   getPersonaDisplayName,
@@ -1661,68 +1668,11 @@ function getFeedbackView(feedback, persona, project) {
 }
 
 function extractInsights(project, run) {
-  const sorted = [...run.feedback].sort((a, b) => a.score - b.score);
-  const lowest = sorted[0];
-  const highest = sorted[sorted.length - 1];
-  const lowPersona = getPersonaById(lowest.personaId);
-  const highPersona = getPersonaById(highest.personaId);
-  const lowName = lowPersona ? getPersonaDisplayName(lowPersona, project) : lowest.personaDisplayName || lowest.personaId;
-  const highName = highPersona ? getPersonaDisplayName(highPersona, project) : highest.personaDisplayName || highest.personaId;
-  return [
-    {
-      id: `ins-${Date.now()}-risk`,
-      kind: "risk",
-      projectId: project.id,
-      sourceType: "validation",
-      personaIds: [lowest.personaId],
-      claim: t("insight.riskClaim", { name: lowName }),
-      evidence: [lowest.rejectReason, lowest.unansweredQuestion],
-      impact: lowest.score < 45 ? "high" : "medium",
-      confidence: lowest.confidence,
-      recommendedAction: lowest.improvement,
-      status: "new"
-    },
-    {
-      id: `ins-${Date.now()}-pull`,
-      kind: "pull",
-      projectId: project.id,
-      sourceType: "validation",
-      personaIds: [highest.personaId],
-      claim: t("insight.pullClaim", { name: highName }),
-      evidence: [highest.adoptReason],
-      impact: highest.score > 72 ? "high" : "medium",
-      confidence: highest.confidence,
-      recommendedAction: t("insight.pullAction"),
-      status: "new"
-    }
-  ];
+  return resultInsightService.extractInsights(project, run);
 }
 
 function getInsightView(insight) {
-  const project = getActiveProject();
-  const persona = getPersonaById((insight.personaIds || [])[0]);
-  if (insight.kind === "risk" && persona) {
-    return {
-      claim: t("insight.riskClaim", { name: getPersonaDisplayName(persona, project) }),
-      recommendedAction: buildImprovement(persona)
-    };
-  }
-  if (insight.kind === "pull" && persona) {
-    return {
-      claim: t("insight.pullClaim", { name: getPersonaDisplayName(persona, project) }),
-      recommendedAction: t("insight.pullAction")
-    };
-  }
-  if (insight.kind === "interview" && persona) {
-    return {
-      claim: t("insight.interviewClaim", { name: getPersonaDisplayName(persona, project) }),
-      recommendedAction: insight.recommendedAction || ""
-    };
-  }
-  return {
-    claim: insight.claim || "",
-    recommendedAction: insight.recommendedAction || ""
-  };
+  return resultInsightService.getInsightView(insight, getActiveProject());
 }
 
 function openPersonaDetail(id) {
@@ -2118,24 +2068,19 @@ function resetState() {
 }
 
 function estimateProjectCompleteness(project) {
-  const fields = [project.name, project.audience, project.problem, project.solution, project.pricing, project.alternative];
-  const filled = fields.filter((value) => value && value.trim().length > 0).length;
-  const lengthScore = Math.min(30, Math.round(((project.problem || "").length + (project.solution || "").length) / 18));
-  return clamp(10 + filled * 10 + lengthScore, 0, 92);
+  return resultInsightService.estimateProjectCompleteness(project);
 }
 
 function getProjectSignal(project) {
-  const latestRun = getLatestRun(project);
-  return latestRun ? averageSignal(latestRun) : estimateProjectCompleteness(project);
+  return resultInsightService.getProjectSignal(project);
 }
 
 function averageSignal(run) {
-  if (!run || !run.feedback || !run.feedback.length) return 0;
-  return Math.round(run.feedback.reduce((sum, item) => sum + item.score, 0) / run.feedback.length);
+  return resultInsightService.averageSignal(run);
 }
 
 function getLatestRun(project) {
-  return project.validationRuns && project.validationRuns[0];
+  return resultInsightService.getLatestRun(project);
 }
 
 function renderAvatar(persona, alt) {

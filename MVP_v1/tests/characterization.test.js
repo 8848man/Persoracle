@@ -16,6 +16,7 @@ const PROJECT_STATE_PATH = path.join(MVP_ROOT, "src", "features", "project", "st
 const PROJECT_BRIEF_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "project", "services", "project-brief-service.js");
 const PERSONA_RECOMMENDATION_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "services", "persona-recommendation-service.js");
 const FEEDBACK_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "results", "services", "feedback-service.js");
+const RESULT_INSIGHT_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "results", "services", "result-insight-service.js");
 const INTERVIEW_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "interview", "services", "interview-service.js");
 const SUMMARY_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "summary", "services", "summary-service.js");
 const SERVER_PATH = path.join(MVP_ROOT, "server.js");
@@ -79,6 +80,7 @@ async function exerciseAppCharacterization() {
   const projectBriefServiceCode = fs.readFileSync(PROJECT_BRIEF_SERVICE_PATH, "utf8");
   const personaRecommendationServiceCode = fs.readFileSync(PERSONA_RECOMMENDATION_SERVICE_PATH, "utf8");
   const feedbackServiceCode = fs.readFileSync(FEEDBACK_SERVICE_PATH, "utf8");
+  const resultInsightServiceCode = fs.readFileSync(RESULT_INSIGHT_SERVICE_PATH, "utf8");
   const interviewServiceCode = fs.readFileSync(INTERVIEW_SERVICE_PATH, "utf8");
   const summaryServiceCode = fs.readFileSync(SUMMARY_SERVICE_PATH, "utf8");
   const storage = new Map();
@@ -128,6 +130,7 @@ ${projectStateCode}
 ${projectBriefServiceCode}
 ${personaRecommendationServiceCode}
 ${feedbackServiceCode}
+${resultInsightServiceCode}
 ${interviewServiceCode}
 ${summaryServiceCode}
 ${appCode}
@@ -302,6 +305,16 @@ ${appCode}
   }, persona, normalizedFeedback[0], blank);
   assert.strictEqual(normalizedInterviewSummary.summary, "Conversation summary", "interview summary normalization preserves provider summary");
   assert.deepStrictEqual(normalizedInterviewSummary.evidence, ["Quote one"], "interview summary normalization preserves provider evidence");
+  const run = {
+    feedback: [normalizedFeedback[0], { ...normalizedFeedback[0], personaId: "PP-021", personaDisplayName: "Security Lead", score: 41, rejectReason: "Needs proof", unansweredQuestion: "What risk is reduced?", improvement: "Show stronger proof", confidence: "high" }]
+  };
+  const insights = extractInsights({ ...blank, id: "project-1" }, run);
+  assert.strictEqual(insights.length, 2, "insight extraction still produces a risk and pull pair");
+  assert.strictEqual(averageSignal(run), Math.round((88 + 41) / 2), "signal averaging still uses mean score");
+  assert.strictEqual(estimateProjectCompleteness(blank) > 0, true, "project completeness remains positive for partially filled briefs");
+  assert.strictEqual(getProjectSignal({ ...blank, validationRuns: [run] }), averageSignal(run), "project signal still prefers the latest validation run");
+  const insightView = getInsightView({ kind: "pull", personaIds: [persona.id], recommendedAction: "Keep shipping" });
+  assert.strictEqual(typeof insightView.claim, "string", "insight view still resolves a localized claim");
 
   blank.selectedPersonaIds = ["PP-001", "PP-002", "PP-003", "PP-004", "PP-005"];
   togglePersona("PP-006");
@@ -403,6 +416,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes("./src/features/project/services/project-brief-service.js"), true, "home page loads the project brief service script");
     assert.strictEqual(home.body.includes("./src/features/personas/services/persona-recommendation-service.js"), true, "home page loads the persona recommendation service script");
     assert.strictEqual(home.body.includes("./src/features/results/services/feedback-service.js"), true, "home page loads the feedback service script");
+    assert.strictEqual(home.body.includes("./src/features/results/services/result-insight-service.js"), true, "home page loads the result insight service script");
     assert.strictEqual(home.body.includes("./src/features/interview/services/interview-service.js"), true, "home page loads the interview service script");
     assert.strictEqual(home.body.includes("./src/features/summary/services/summary-service.js"), true, "home page loads the summary service script");
 
@@ -412,6 +426,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(appJs.body.includes("window.createPersoracleProjectBriefService"), true, "static app.js reads the project brief service boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoraclePersonaRecommendationService"), true, "static app.js reads the persona recommendation service boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleFeedbackService"), true, "static app.js reads the feedback service boundary");
+    assert.strictEqual(appJs.body.includes("window.createPersoracleResultInsightService"), true, "static app.js reads the result insight service boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleInterviewService"), true, "static app.js reads the interview service boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleSummaryService"), true, "static app.js reads the summary service boundary");
 
@@ -450,6 +465,10 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(feedbackServiceJs.statusCode, 200, "feedback service script is served");
     assert.strictEqual(feedbackServiceJs.body.includes("createPersoracleFeedbackService"), true, "feedback service script exports the feedback service factory");
 
+    const resultInsightServiceJs = await requestText(port, "/src/features/results/services/result-insight-service.js");
+    assert.strictEqual(resultInsightServiceJs.statusCode, 200, "result insight service script is served");
+    assert.strictEqual(resultInsightServiceJs.body.includes("createPersoracleResultInsightService"), true, "result insight service script exports the result insight service factory");
+
     const interviewServiceJs = await requestText(port, "/src/features/interview/services/interview-service.js");
     assert.strictEqual(interviewServiceJs.statusCode, 200, "interview service script is served");
     assert.strictEqual(interviewServiceJs.body.includes("createPersoracleInterviewService"), true, "interview service script exports the interview service factory");
@@ -473,6 +492,7 @@ async function main() {
   syntaxCheck(PROJECT_BRIEF_SERVICE_PATH);
   syntaxCheck(PERSONA_RECOMMENDATION_SERVICE_PATH);
   syntaxCheck(FEEDBACK_SERVICE_PATH);
+  syntaxCheck(RESULT_INSIGHT_SERVICE_PATH);
   syntaxCheck(INTERVIEW_SERVICE_PATH);
   syntaxCheck(SUMMARY_SERVICE_PATH);
   syntaxCheck(SERVER_PATH);
