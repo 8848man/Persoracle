@@ -1,23 +1,12 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const { createStaticServer } = require("./lib/static-server");
 
 const ROOT = __dirname;
 const HOST = "127.0.0.1";
 const DEFAULT_PORT = 4173;
 const MAX_BODY_BYTES = 240 * 1024;
-const MIME_TYPES = {
-  ".html": "text/html; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".svg": "image/svg+xml",
-  ".ico": "image/x-icon",
-  ".md": "text/markdown; charset=utf-8"
-};
 
 const STRING_SCHEMA = { type: "string" };
 const STRING_ARRAY_SCHEMA = { type: "array", items: STRING_SCHEMA };
@@ -130,6 +119,11 @@ loadLocalEnv();
 
 const PORT = Number(process.env.PERSORACLE_LOCAL_PORT || process.env.PORT || DEFAULT_PORT);
 const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const serveStatic = createStaticServer({
+  root: ROOT,
+  designSystemRoot: path.resolve(ROOT, "..", "design-system-samples"),
+  sendJson
+});
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -293,39 +287,6 @@ function readJsonBody(req) {
     });
     req.on("error", reject);
   });
-}
-
-function serveStatic(pathname, res) {
-  const cleanPath = decodeURIComponent(pathname.split("?")[0]);
-  if (cleanPath.startsWith("/design-system-samples/")) {
-    return serveFromRoot(
-      path.resolve(ROOT, "..", "design-system-samples"),
-      cleanPath.replace(/^\/design-system-samples\/?/, ""),
-      res
-    );
-  }
-  const relativePath = cleanPath === "/" ? "index.html" : cleanPath.replace(/^\/+/, "");
-  return serveFromRoot(ROOT, relativePath, res);
-}
-
-function serveFromRoot(staticRoot, relativePath, res) {
-  const resolvedRoot = path.resolve(staticRoot);
-  const resolved = path.resolve(resolvedRoot, relativePath);
-  if (!resolved.startsWith(`${resolvedRoot}${path.sep}`) && resolved !== resolvedRoot) {
-    return sendJson(res, 403, { error: { code: "forbidden", message: "Forbidden path." } });
-  }
-  const filePath = fs.existsSync(resolved) && fs.statSync(resolved).isDirectory()
-    ? path.join(resolved, "index.html")
-    : resolved;
-  if (!fs.existsSync(filePath)) {
-    return sendJson(res, 404, { error: { code: "not_found", message: "File not found." } });
-  }
-  const ext = path.extname(filePath).toLowerCase();
-  res.writeHead(200, {
-    "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
-    "Cache-Control": "no-store"
-  });
-  fs.createReadStream(filePath).pipe(res);
 }
 
 async function generateProjectSync(body) {
