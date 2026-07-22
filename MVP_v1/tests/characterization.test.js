@@ -27,6 +27,7 @@ const PERSONA_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "pers
 const PERSONA_DETAIL_MODAL_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "personas", "components", "persona-detail-modal.js");
 const PERSONA_RECOMMENDATION_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "services", "persona-recommendation-service.js");
 const PERSONA_DETAIL_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "personas", "services", "persona-detail-service.js");
+const PERSONA_WORKFLOW_PATH = path.join(MVP_ROOT, "src", "features", "personas", "services", "persona-workflow.js");
 const RESULTS_PAGE_PATH = path.join(MVP_ROOT, "src", "features", "results", "pages", "results-page.js");
 const PROGRESS_PANEL_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "results", "components", "progress-panel.js");
 const FEEDBACK_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "results", "components", "feedback-card.js");
@@ -114,6 +115,7 @@ async function exerciseAppCharacterization() {
   const personaDetailModalComponentCode = fs.readFileSync(PERSONA_DETAIL_MODAL_COMPONENT_PATH, "utf8");
   const personaRecommendationServiceCode = fs.readFileSync(PERSONA_RECOMMENDATION_SERVICE_PATH, "utf8");
   const personaDetailServiceCode = fs.readFileSync(PERSONA_DETAIL_SERVICE_PATH, "utf8");
+  const personaWorkflowCode = fs.readFileSync(PERSONA_WORKFLOW_PATH, "utf8");
   const resultsPageCode = fs.readFileSync(RESULTS_PAGE_PATH, "utf8");
   const progressPanelComponentCode = fs.readFileSync(PROGRESS_PANEL_COMPONENT_PATH, "utf8");
   const feedbackCardComponentCode = fs.readFileSync(FEEDBACK_CARD_COMPONENT_PATH, "utf8");
@@ -184,6 +186,7 @@ ${personaCardComponentCode}
 ${personaDetailModalComponentCode}
 ${personaRecommendationServiceCode}
 ${personaDetailServiceCode}
+${personaWorkflowCode}
 ${resultsPageCode}
 ${progressPanelComponentCode}
 ${feedbackCardComponentCode}
@@ -735,6 +738,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes("./src/features/personas/components/persona-detail-modal.js"), true, "home page loads the persona detail modal component script");
     assert.strictEqual(home.body.includes("./src/features/personas/services/persona-recommendation-service.js"), true, "home page loads the persona recommendation service script");
     assert.strictEqual(home.body.includes("./src/features/personas/services/persona-detail-service.js"), true, "home page loads the persona detail service script");
+    assert.strictEqual(home.body.includes("./src/features/personas/services/persona-workflow.js"), true, "home page loads the persona workflow script");
     assert.strictEqual(home.body.includes("./src/features/results/pages/results-page.js"), true, "home page loads the results page script");
     assert.strictEqual(home.body.includes("./src/features/results/components/progress-panel.js"), true, "home page loads the progress panel component script");
     assert.strictEqual(home.body.includes("./src/features/results/components/feedback-card.js"), true, "home page loads the feedback card component script");
@@ -765,6 +769,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(runtimeJs.body.includes("window.createPersoraclePersonasPage"), true, "app runtime reads the personas page boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoraclePersonaCardComponent"), true, "app runtime reads the persona card component boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoraclePersonaRecommendationService"), true, "app runtime reads the persona recommendation service boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoraclePersonaWorkflow"), true, "app runtime reads the persona workflow boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleResultsPage"), true, "app runtime reads the results page boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleFeedbackCardComponent"), true, "app runtime reads the feedback card component boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleFeedbackService"), true, "app runtime reads the feedback service boundary");
@@ -846,6 +851,10 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(personaDetailServiceJs.statusCode, 200, "persona detail service script is served");
     assert.strictEqual(personaDetailServiceJs.body.includes("createPersoraclePersonaDetailService"), true, "persona detail service script exports the persona detail service factory");
 
+    const personaWorkflowJs = await requestText(port, "/src/features/personas/services/persona-workflow.js");
+    assert.strictEqual(personaWorkflowJs.statusCode, 200, "persona workflow script is served");
+    assert.strictEqual(personaWorkflowJs.body.includes("createPersoraclePersonaWorkflow"), true, "persona workflow script exports the persona workflow factory");
+
     const resultsPageJs = await requestText(port, "/src/features/results/pages/results-page.js");
     assert.strictEqual(resultsPageJs.statusCode, 200, "results page script is served");
     assert.strictEqual(resultsPageJs.body.includes("createPersoracleResultsPage"), true, "results page script exports the results page factory");
@@ -911,6 +920,7 @@ async function main() {
   syntaxCheck(PERSONA_DETAIL_MODAL_COMPONENT_PATH);
   syntaxCheck(PERSONA_RECOMMENDATION_SERVICE_PATH);
   syntaxCheck(PERSONA_DETAIL_SERVICE_PATH);
+  syntaxCheck(PERSONA_WORKFLOW_PATH);
   syntaxCheck(RESULTS_PAGE_PATH);
   syntaxCheck(PROGRESS_PANEL_COMPONENT_PATH);
   syntaxCheck(FEEDBACK_CARD_COMPONENT_PATH);

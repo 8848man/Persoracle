@@ -184,6 +184,33 @@ const personasPage = window.createPersoraclePersonasPage({
   getPersonaDisplayName,
   renderPersonaCard
 });
+const personaWorkflow = window.createPersoraclePersonaWorkflow({
+  window,
+  els,
+  t,
+  personasPage,
+  personaRecommendationService,
+  personaDetailService,
+  personaDetailModalComponent,
+  projectStore,
+  showToast,
+  renderProjectChrome,
+  renderWorkspace,
+  renderValidation,
+  renderInsightsAndMemos,
+  showDialog,
+  getActiveProject,
+  getPersonaById,
+  getPersonaDisplayName,
+  getPersonaLocalizedView,
+  getLibrary,
+  ensurePersonaInstances,
+  saveState,
+  isLibraryReady: () => personaLibraryReady,
+  setLibraryReady: (ready) => {
+    personaLibraryReady = ready;
+  }
+});
 const feedbackCardComponent = window.createPersoracleFeedbackCardComponent({
   t,
   escapeHTML,
@@ -229,8 +256,8 @@ const summaryService = window.createPersoracleSummaryService({
   compactLine,
   requestAi: apiClient.requestAi
 });
-let state = store.loadState();
 let personaLibraryReady = false;
+let state = store.loadState();
 let currentInterview = null;
 let summaryGenerationActive = false;
 let signalAnimation = {
@@ -801,47 +828,23 @@ function getEmptySummaryPreview(project) {
 }
 
 function renderPersonas() {
-  renderSelectionStrip();
-  renderRecommendedPersonas();
-  renderLibraryGrid();
+  personaWorkflow.renderPersonas();
 }
 
 function renderSelectionStrip() {
-  const project = getActiveProject();
-  els.selectionStrip.innerHTML = personasPage.renderSelectionStrip(project);
+  personaWorkflow.renderSelectionStrip();
 }
 
 function renderRecommendedPersonas() {
-  if (!personaLibraryReady) return;
-  const project = getActiveProject();
-  ensureRecommendations(project, false);
-  syncRecommendedWithSelection(project);
-  const recommended = project.recommendedPersonaIds.map(getPersonaById).filter(Boolean).slice(0, 5);
-  els.recommendedPersonaGrid.classList.remove("is-loading");
-  els.recommendedPersonaGrid.setAttribute("aria-busy", "false");
-  els.recommendedPersonaGrid.innerHTML = personasPage.renderRecommendedGrid(recommended);
+  personaWorkflow.renderRecommendedPersonas();
 }
 
 function showRecommendedPersonaLoading() {
-  const count = Math.max(3, Math.min(5, getActiveProject().recommendedPersonaIds.length || 5));
-  els.recommendedPersonaGrid.classList.add("is-loading");
-  els.recommendedPersonaGrid.setAttribute("aria-busy", "true");
-  els.recommendedPersonaGrid.innerHTML = personasPage.renderRecommendedLoading(count);
+  personaWorkflow.showRecommendedPersonaLoading();
 }
 
 function renderLibraryGrid() {
-  if (!els.libraryGrid) return;
-  const project = getActiveProject();
-  const query = (els.librarySearch.value || "").trim().toLowerCase();
-  const library = getLibrary().filter((persona) => {
-    if (!query) return true;
-    const view = getPersonaLocalizedView(persona);
-    return [persona.id, persona.name, view.name, getPersonaDisplayName(persona, project), view.context, view.summary, view.age, view.gender, ...(persona.tags || [])]
-      .join(" ")
-      .toLowerCase()
-      .includes(query);
-  });
-  els.libraryGrid.innerHTML = personasPage.renderLibraryGrid(library);
+  personaWorkflow.renderLibraryGrid();
 }
 
 function renderPersonaCard(persona, source) {
@@ -997,44 +1000,39 @@ function getSummaryView(project) {
 }
 
 function ensureRecommendations(project, selectIfEmpty) {
-  if (!project.recommendedPersonaIds.length) refreshRecommendations(project, selectIfEmpty);
+  personaWorkflow.ensureRecommendations(project, selectIfEmpty);
 }
 
 function refreshRecommendations(project, selectIfEmpty) {
-  const ids = getLocalRecommendedPersonaIds(project);
-  applyRecommendedPersonaIds(project, ids, selectIfEmpty);
-  applyRecommendedPersonaDetails(project, ids, null);
+  personaWorkflow.refreshRecommendations(project, selectIfEmpty);
 }
 
 async function refreshRecommendationsWithAi(project, selectIfEmpty) {
-  const recommendation = await personaRecommendationService.requestPersonaRecommendations(project);
-  const ids = recommendation.ids;
-  applyRecommendedPersonaIds(project, ids, selectIfEmpty);
-  applyRecommendedPersonaDetails(project, ids, recommendation.aiResult);
+  await personaWorkflow.refreshRecommendationsWithAi(project, selectIfEmpty);
 }
 
 function getLocalRecommendedPersonaIds(project, rotation = Number(project.recommendationRefreshCount) || 0) {
-  return personaRecommendationService.getLocalRecommendedPersonaIds(project, rotation);
+  return personaWorkflow.getLocalRecommendedPersonaIds(project, rotation);
 }
 
 function applyRecommendedPersonaIds(project, ids, selectIfEmpty) {
-  personaRecommendationService.applyRecommendedPersonaIds(project, ids, selectIfEmpty);
+  personaWorkflow.applyRecommendedPersonaIds(project, ids, selectIfEmpty);
 }
 
 function syncRecommendedWithSelection(project, focusedId = "") {
-  personaRecommendationService.syncRecommendedWithSelection(project, focusedId);
+  personaWorkflow.syncRecommendedWithSelection(project, focusedId);
 }
 
 function normalizePersonaIdList(ids, validIds) {
-  return personaRecommendationService.normalizePersonaIdList(ids, validIds);
+  return personaWorkflow.normalizePersonaIdList(ids, validIds);
 }
 
 function normalizeRecommendedPersonaIds(input, fallbackIds, project, rotation = 0) {
-  return personaRecommendationService.normalizeRecommendedPersonaIds(input, fallbackIds, project, rotation);
+  return personaWorkflow.normalizeRecommendedPersonaIds(input, fallbackIds, project, rotation);
 }
 
 function applyRecommendedPersonaDetails(project, ids, aiResult) {
-  personaDetailService.applyRecommendedPersonaDetails(project, ids, aiResult);
+  personaWorkflow.applyRecommendedPersonaDetails(project, ids, aiResult);
 }
 
 function buildPersonaInstanceSpaceRentalDetail(persona, project) {
@@ -1100,25 +1098,7 @@ function buildPersonaInstanceGeneralDetail(persona, project) {
 }
 
 function togglePersona(id) {
-  const project = getActiveProject();
-  const selected = new Set(project.selectedPersonaIds);
-  if (selected.has(id)) {
-    selected.delete(id);
-  } else {
-    if (selected.size >= 5) {
-      showToast(t("toast.limit"));
-      return;
-    }
-    selected.add(id);
-    ensurePersonaInstances(project, [id]);
-  }
-  project.selectedPersonaIds = Array.from(selected);
-  syncRecommendedWithSelection(project, id);
-  projectStore.touchProject(project);
-  saveState();
-  renderPersonas();
-  renderProjectChrome();
-  renderWorkspace();
+  personaWorkflow.togglePersona(id);
 }
 
 async function runValidation() {
@@ -1228,95 +1208,15 @@ function getInsightView(insight) {
 }
 
 function openPersonaDetail(id) {
-  const persona = getPersonaById(id);
-  if (!persona) return;
-  const project = getActiveProject();
-  if (ensurePersonaInstances(project, [id])) saveState();
-  const patch = project.personaPatches[id] || "";
-  els.personaDialogContent.innerHTML = personaDetailModalComponent.renderPersonaDetailModal(persona, project, patch);
-  els.personaDialogContent.querySelector("#savePersonaPatch").addEventListener("click", (event) => {
-    const personaId = event.currentTarget.dataset.personaId;
-    project.personaPatches[personaId] = els.personaDialogContent.querySelector("#personaPatchInput").value.trim();
-    if (!project.personaPatchMeta) project.personaPatchMeta = {};
-    project.personaPatchMeta[personaId] = {
-      source: "user",
-      updatedAt: new Date().toISOString()
-    };
-    projectStore.touchProject(project);
-    saveState();
-    els.personaDialog.close();
-    renderPersonas();
-    renderValidation();
-    renderInsightsAndMemos();
-    showToast(t("toast.patchSaved"));
-  });
-  els.personaDialogContent.querySelector("#clonePersona").addEventListener("click", (event) => {
-    const source = getPersonaById(event.currentTarget.dataset.personaId);
-    if (createCustomPersonaFrom(source)) els.personaDialog.close();
-  });
-  showDialog(els.personaDialog);
+  personaWorkflow.openPersonaDetail(id);
 }
 
 function createCustomPersona() {
-  const project = getActiveProject();
-  if (project.selectedPersonaIds.length >= 5) {
-    showToast(t("toast.limit"));
-    return;
-  }
-  const persona = {
-    id: `CP-${Date.now().toString().slice(-6)}`,
-    name: els.customName.value.trim(),
-    age: els.customAge.value.trim(),
-    gender: els.customGender.value.trim(),
-    context: els.customOccupation.value.trim(),
-    summary: t("custom.summary"),
-    image: "",
-    goal: els.customGoal.value.trim(),
-    pain: els.customPain.value.trim(),
-    risk: "medium",
-    price: "medium",
-    adoption: "pragmatic",
-    tags: ["custom"],
-    identityLocked: false,
-    sourcePresetId: null
-  };
-  project.customPersonas.push(persona);
-  project.selectedPersonaIds = appendSelectedPersona(project.selectedPersonaIds, persona.id);
-  ensurePersonaInstances(project, [persona.id]);
-  syncRecommendedWithSelection(project, persona.id);
-  saveState();
-  els.customPersonaForm.reset();
-  els.customDialog.close();
-  renderPersonas();
-  renderProjectChrome();
-  showToast(t("toast.customCreated"));
+  personaWorkflow.createCustomPersona();
 }
 
 function createCustomPersonaFrom(source) {
-  if (!source) return false;
-  const project = getActiveProject();
-  if (project.selectedPersonaIds.length >= 5) {
-    showToast(t("toast.limit"));
-    return false;
-  }
-  const sourceView = getPersonaLocalizedView(source);
-  const persona = {
-    ...source,
-    id: `CP-${Date.now().toString().slice(-6)}`,
-    name: `${sourceView.name || source.name} ${t("custom.copySuffix")}`,
-    image: "",
-    identityLocked: false,
-    sourcePresetId: source.id
-  };
-  project.customPersonas.push(persona);
-  project.selectedPersonaIds = appendSelectedPersona(project.selectedPersonaIds, persona.id);
-  ensurePersonaInstances(project, [persona.id]);
-  syncRecommendedWithSelection(project, persona.id);
-  saveState();
-  renderPersonas();
-  renderProjectChrome();
-  showToast(t("toast.customCopy"));
-  return true;
+  return personaWorkflow.createCustomPersonaFrom(source);
 }
 
 function openInterview(personaId) {
@@ -1448,17 +1348,11 @@ function saveMemo() {
 }
 
 function hydratePersonaLibrary() {
-  window.setTimeout(() => {
-    personaLibraryReady = true;
-    renderPersonas();
-  }, 620);
+  personaWorkflow.hydratePersonaLibrary();
 }
 
 function appendSelectedPersona(selectedIds, personaId) {
-  const next = selectedIds.filter((id) => id !== personaId);
-  if (next.length >= 5) return [...selectedIds];
-  next.push(personaId);
-  return next;
+  return personaWorkflow.appendSelectedPersona(selectedIds, personaId);
 }
 
 function setButtonBusy(button, busy) {

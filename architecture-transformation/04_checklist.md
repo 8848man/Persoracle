@@ -373,6 +373,16 @@ After every completed loop, the agent MUST append a new record to this section a
 - [x] Phase Report checklist completed.
 - [x] Next Phase checklist completed with `Phase 11` continuation for remaining feature workflow extraction selected next.
 
+### Loop Record: 2026-07-22 / `Phase 11: Persona Workflow Boundary`
+
+- [x] Planning checklist completed for `Phase 11: Frontend Feature Completion Audit`, scoped to moving persona recommendation/rendering/detail/customization orchestration out of `MVP_v1\src\app\runtime.js` into the personas feature.
+- [x] Implementation checklist completed with `MVP_v1\src\features\personas\services\persona-workflow.js` added as the personas feature workflow boundary, while runtime call names stayed intact through delegation wrappers only.
+- [x] Validation checklist completed with `node MVP_v1\tests\characterization.test.js`, `node --check MVP_v1\src\app\runtime.js`, `node --check MVP_v1\src\features\personas\services\persona-workflow.js`, full `MVP_v1/**/*.js` syntax checks, `git diff --check`, plus a static runtime probe confirming the persona workflow script is served and loaded from `/`.
+- [x] Architecture Review checklist completed with persona selection, recommendation, detail modal orchestration, custom persona creation, and library hydration moved into the personas feature layer, reducing app-layer feature coupling without changing the browser workflow.
+- [x] Commit Readiness checklist completed and ready to commit as `refactor: extract persona workflow`.
+- [x] Phase Report checklist completed.
+- [x] Next Phase checklist completed with `Phase 11` continuation for remaining project/summary and interview/results workflow extraction selected next.
+
 ## 1. Planning Checklist
 
 - [ ] Read `architecture-transformation/00_master_plan.md`.
