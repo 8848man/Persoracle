@@ -113,6 +113,16 @@ After every completed loop, the agent MUST append a new record to this section a
 - [x] Phase Report checklist completed.
 - [x] Next Phase checklist completed with `Phase 8` continuation for the project brief/project-sync service boundary selected next.
 
+### Loop Record: 2026-07-22 / `Phase 8: Project Brief Service Boundary`
+
+- [x] Planning checklist completed for `Phase 8: Frontend API Client and Service Boundary`, scoped to the project brief feature service only.
+- [x] Implementation checklist completed without feature, UX, API response, prompt, DOM structure, or localStorage changes.
+- [x] Validation checklist completed with `node MVP_v1\tests\characterization.test.js`, `node --check MVP_v1\app.js`, `node --check MVP_v1\server.js`, `node --check MVP_v1\src\features\project\services\project-brief-service.js`, `node --check MVP_v1\tests\characterization.test.js`, full `MVP_v1/**/*.js` syntax checks, `git diff --check`, characterization runtime probes for `/`, `/app.js`, and `/src/features/project/services/project-brief-service.js`, plus a project-brief-service equivalence probe confirming `normalizeSyncedFields`, `hasSyncedField`, `buildNarrativeFromStructured`, `getExampleBrief`, `isProjectBriefEmpty`, `countFilledBriefFields`, and `getMissingBriefFields` remain aligned with `HEAD:MVP_v1/app.js`.
+- [x] Architecture Review checklist completed with project brief field normalization, narrative serialization, example brief lookup, completeness checks, and missing-field labeling moved from `app.js` into `src/features/project/services/project-brief-service.js`, while `app.js` retained AI request orchestration and DOM updates.
+- [x] Commit Readiness checklist completed for this phase with the project brief feature service boundary change set only.
+- [x] Phase Report checklist completed.
+- [x] Next Phase checklist completed with `Phase 8` continuation for the remaining project-sync heuristic service boundary selected next.
+
 ## 1. Planning Checklist
 
 - [ ] Read `architecture-transformation/00_master_plan.md`.

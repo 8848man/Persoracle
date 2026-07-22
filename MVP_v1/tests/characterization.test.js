@@ -13,6 +13,7 @@ const API_CLIENT_PATH = path.join(MVP_ROOT, "src", "shared", "services", "api-cl
 const SHARED_STATE_PATH = path.join(MVP_ROOT, "src", "shared", "state", "app-store.js");
 const UI_STATE_PATH = path.join(MVP_ROOT, "src", "shared", "state", "ui-store.js");
 const PROJECT_STATE_PATH = path.join(MVP_ROOT, "src", "features", "project", "state", "project-store.js");
+const PROJECT_BRIEF_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "project", "services", "project-brief-service.js");
 const SUMMARY_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "summary", "services", "summary-service.js");
 const SERVER_PATH = path.join(MVP_ROOT, "server.js");
 
@@ -72,6 +73,7 @@ async function exerciseAppCharacterization() {
   const sharedStateCode = fs.readFileSync(SHARED_STATE_PATH, "utf8");
   const uiStateCode = fs.readFileSync(UI_STATE_PATH, "utf8");
   const projectStateCode = fs.readFileSync(PROJECT_STATE_PATH, "utf8");
+  const projectBriefServiceCode = fs.readFileSync(PROJECT_BRIEF_SERVICE_PATH, "utf8");
   const summaryServiceCode = fs.readFileSync(SUMMARY_SERVICE_PATH, "utf8");
   const storage = new Map();
   const context = {
@@ -117,6 +119,7 @@ ${apiClientCode}
 ${sharedStateCode}
 ${uiStateCode}
 ${projectStateCode}
+${projectBriefServiceCode}
 ${summaryServiceCode}
 ${appCode}
 (async () => {
@@ -160,6 +163,32 @@ ${appCode}
   blank.problem = "Users cannot find suitable spaces.";
   blank.solution = "A marketplace for short-term space rental.";
   assert.strictEqual(canGenerateSummary(blank), true, "problem and solution are enough for summary generation");
+  assert.strictEqual(countFilledBriefFields(blank), 2, "filled brief fields are counted consistently");
+  assert.deepStrictEqual(
+    getMissingBriefFields(blank),
+    [t("define.targetAudience"), t("define.pricing"), t("define.alternative")],
+    "missing brief field labels stay localized"
+  );
+  assert.strictEqual(
+    buildNarrativeFromStructured(blank),
+    t("define.problem") + ": " + blank.problem + "\\n" + t("define.solution") + ": " + blank.solution,
+    "structured brief still serializes into the same narrative form"
+  );
+  assert.deepStrictEqual(
+    normalizeSyncedFields({
+      audience: " Teams ",
+      solution: " Shared booking board "
+    }),
+    {
+      audience: "Teams",
+      problem: "",
+      solution: "Shared booking board",
+      pricing: "",
+      alternative: ""
+    },
+    "project brief normalization keeps the same trimmed field contract"
+  );
+  assert.strictEqual(hasSyncedField({ audience: "", problem: "", solution: "x" }), true, "project brief field detection still reports populated sync results");
   assert.deepStrictEqual(
     getProjectSummaryPayload(blank),
     {
@@ -297,11 +326,13 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes("./src/shared/state/app-store.js"), true, "home page loads the shared state script");
     assert.strictEqual(home.body.includes("./src/shared/state/ui-store.js"), true, "home page loads the UI state script");
     assert.strictEqual(home.body.includes("./src/features/project/state/project-store.js"), true, "home page loads the project state script");
+    assert.strictEqual(home.body.includes("./src/features/project/services/project-brief-service.js"), true, "home page loads the project brief service script");
     assert.strictEqual(home.body.includes("./src/features/summary/services/summary-service.js"), true, "home page loads the summary service script");
 
     const appJs = await requestText(port, "/app.js");
     assert.strictEqual(appJs.statusCode, 200, "static app.js is served");
     assert.strictEqual(appJs.body.includes("window.createPersoracleApiClient"), true, "static app.js reads the shared API client boundary");
+    assert.strictEqual(appJs.body.includes("window.createPersoracleProjectBriefService"), true, "static app.js reads the project brief service boundary");
     assert.strictEqual(appJs.body.includes("window.createPersoracleSummaryService"), true, "static app.js reads the summary service boundary");
 
     const sharedConstantsJs = await requestText(port, "/src/shared/constants/app-constants.js");
@@ -327,6 +358,10 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(projectStateJs.statusCode, 200, "project state script is served");
     assert.strictEqual(projectStateJs.body.includes("createPersoracleProjectStore"), true, "project state script exports the project store factory");
 
+    const projectBriefServiceJs = await requestText(port, "/src/features/project/services/project-brief-service.js");
+    assert.strictEqual(projectBriefServiceJs.statusCode, 200, "project brief service script is served");
+    assert.strictEqual(projectBriefServiceJs.body.includes("createPersoracleProjectBriefService"), true, "project brief service script exports the project brief service factory");
+
     const summaryServiceJs = await requestText(port, "/src/features/summary/services/summary-service.js");
     assert.strictEqual(summaryServiceJs.statusCode, 200, "summary service script is served");
     assert.strictEqual(summaryServiceJs.body.includes("createPersoracleSummaryService"), true, "summary service script exports the summary service factory");
@@ -343,6 +378,7 @@ async function main() {
   syntaxCheck(SHARED_STATE_PATH);
   syntaxCheck(UI_STATE_PATH);
   syntaxCheck(PROJECT_STATE_PATH);
+  syntaxCheck(PROJECT_BRIEF_SERVICE_PATH);
   syntaxCheck(SUMMARY_SERVICE_PATH);
   syntaxCheck(SERVER_PATH);
   await exerciseAppCharacterization();

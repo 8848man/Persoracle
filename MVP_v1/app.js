@@ -47,6 +47,12 @@ const apiClient = window.createPersoracleApiClient({
 const projectStore = window.createPersoracleProjectStore({
   createProject: store.createProject
 });
+const projectBriefService = window.createPersoracleProjectBriefService({
+  t,
+  currentLang,
+  exampleBriefs: EXAMPLE_BRIEFS,
+  isDefaultProjectName
+});
 const summaryService = window.createPersoracleSummaryService({
   t,
   currentLang,
@@ -661,18 +667,11 @@ async function requestLocalAi(path, payload) {
 }
 
 function normalizeSyncedFields(input) {
-  if (!input || typeof input !== "object") return null;
-  return {
-    audience: String(input.audience || "").trim(),
-    problem: String(input.problem || "").trim(),
-    solution: String(input.solution || "").trim(),
-    pricing: String(input.pricing || "").trim(),
-    alternative: String(input.alternative || "").trim()
-  };
+  return projectBriefService.normalizeSyncedFields(input);
 }
 
 function hasSyncedField(input) {
-  return Boolean(input && ["audience", "problem", "solution", "pricing", "alternative"].some((field) => input[field]));
+  return projectBriefService.hasSyncedField(input);
 }
 
 function localProjectSyncFilter(narrative) {
@@ -721,17 +720,11 @@ function pickSentence(sentences, keywords) {
 }
 
 function buildNarrativeFromStructured(project) {
-  const parts = [];
-  if (project.audience) parts.push(`${t("define.targetAudience")}: ${project.audience}`);
-  if (project.problem) parts.push(`${t("define.problem")}: ${project.problem}`);
-  if (project.solution) parts.push(`${t("define.solution")}: ${project.solution}`);
-  if (project.pricing) parts.push(`${t("define.pricing")}: ${project.pricing}`);
-  if (project.alternative) parts.push(`${t("define.alternative")}: ${project.alternative}`);
-  return parts.join("\n");
+  return projectBriefService.buildNarrativeFromStructured(project);
 }
 
 function getExampleBrief() {
-  return EXAMPLE_BRIEFS[currentLang()] || EXAMPLE_BRIEFS.en;
+  return projectBriefService.getExampleBrief();
 }
 
 function isDefaultProjectName(name) {
@@ -741,7 +734,7 @@ function isDefaultProjectName(name) {
 }
 
 function isProjectBriefEmpty(project) {
-  return isDefaultProjectName(project.name) && countFilledBriefFields(project) === 0 && !String(project.narrative || "").trim();
+  return projectBriefService.isProjectBriefEmpty(project);
 }
 
 function fillExampleBrief(shouldToast = true) {
@@ -784,18 +777,11 @@ function fillExampleBrief(shouldToast = true) {
 }
 
 function countFilledBriefFields(project) {
-  return ["audience", "problem", "solution", "pricing", "alternative"].filter((field) => String(project[field] || "").trim()).length;
+  return projectBriefService.countFilledBriefFields(project);
 }
 
 function getMissingBriefFields(project) {
-  const labelMap = {
-    audience: t("define.targetAudience"),
-    problem: t("define.problem"),
-    solution: t("define.solution"),
-    pricing: t("define.pricing"),
-    alternative: t("define.alternative")
-  };
-  return Object.keys(labelMap).filter((field) => !String(project[field] || "").trim()).map((field) => labelMap[field]);
+  return projectBriefService.getMissingBriefFields(project);
 }
 
 function renderWorkspace() {
