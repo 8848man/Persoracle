@@ -5,7 +5,7 @@ const {
   PERSONA_VALIDATION_SCHEMA,
   PERSONA_INTERVIEW_SCHEMA,
   INTERVIEW_SUMMARY_SCHEMA
-} = require("../dto/ai-schemas");
+} = require("../dto/ai-response-schemas");
 
 function createAiService({ aiProvider }) {
   return {

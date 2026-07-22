@@ -1,3 +1,12 @@
+const {
+  createProjectSyncRequestDto,
+  createProjectSummaryRequestDto,
+  createPersonaRecommendationRequestDto,
+  createPersonaValidationRequestDto,
+  createPersonaInterviewRequestDto,
+  createInterviewSummaryRequestDto
+} = require("../dto/ai-request-dto");
+
 function createAiValidation() {
   return {
     projectSync(body) {
@@ -9,60 +18,68 @@ function createAiValidation() {
         error.safeMessage = "Narrative is required.";
         throw error;
       }
-      return {
+      return createProjectSyncRequestDto({
         narrative,
         lang: toPromptLanguage(body)
-      };
+      });
     },
 
     projectSummary(body) {
-      return {
-        project: body && body.project ? body.project : {},
+      return createProjectSummaryRequestDto({
+        project: getObjectOrEmpty(body && body.project),
         lang: toPromptLanguage(body)
-      };
+      });
     },
 
     personaRecommendation(body) {
-      return {
-        project: body && body.project ? body.project : {},
-        personas: Array.isArray(body && body.personas) ? body.personas : [],
+      return createPersonaRecommendationRequestDto({
+        project: getObjectOrEmpty(body && body.project),
+        personas: getArrayOrEmpty(body && body.personas),
         count: clampNumber(Number(body && body.count) || 5, 3, 5),
         lang: toPromptLanguage(body)
-      };
+      });
     },
 
     personaValidation(body) {
-      return {
-        project: body && body.project ? body.project : {},
-        personas: Array.isArray(body && body.personas) ? body.personas : [],
+      return createPersonaValidationRequestDto({
+        project: getObjectOrEmpty(body && body.project),
+        personas: getArrayOrEmpty(body && body.personas),
         lang: toPromptLanguage(body)
-      };
+      });
     },
 
     personaInterview(body) {
-      return {
-        project: body && body.project ? body.project : {},
-        persona: body && body.persona ? body.persona : {},
-        feedback: body && body.feedback ? body.feedback : {},
-        messages: Array.isArray(body && body.messages) ? body.messages.slice(-8) : [],
+      return createPersonaInterviewRequestDto({
+        project: getObjectOrEmpty(body && body.project),
+        persona: getObjectOrEmpty(body && body.persona),
+        feedback: getObjectOrEmpty(body && body.feedback),
+        messages: getArrayOrEmpty(body && body.messages).slice(-8),
         lang: toPromptLanguage(body)
-      };
+      });
     },
 
     interviewSummary(body) {
-      return {
-        project: body && body.project ? body.project : {},
-        persona: body && body.persona ? body.persona : {},
-        feedback: body && body.feedback ? body.feedback : {},
-        messages: Array.isArray(body && body.messages) ? body.messages : [],
+      return createInterviewSummaryRequestDto({
+        project: getObjectOrEmpty(body && body.project),
+        persona: getObjectOrEmpty(body && body.persona),
+        feedback: getObjectOrEmpty(body && body.feedback),
+        messages: getArrayOrEmpty(body && body.messages),
         lang: toPromptLanguage(body)
-      };
+      });
     }
   };
 }
 
 function toPromptLanguage(body) {
   return body && body.lang === "ko" ? "Korean" : "English";
+}
+
+function getObjectOrEmpty(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+
+function getArrayOrEmpty(value) {
+  return Array.isArray(value) ? value : [];
 }
 
 function clampNumber(value, min, max) {
