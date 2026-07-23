@@ -99,6 +99,14 @@
       setText("#creditRequestNoteCopy", "credit.requestNoteCopy");
       setText("#closeCreditDialog", "credit.close");
       setText("#submitCreditRequest", "credit.request");
+      setText("#deleteProjectEyebrow", "project.deleteEyebrow");
+      setText("#deleteProjectTitle", "project.deleteTitle");
+      setText("#deleteProjectPrompt", "project.deletePrompt");
+      setText("#deleteProjectWarning", "project.deleteWarning");
+      setText("#deleteProjectNameLabel", "project.deleteNameLabel");
+      setText("#deleteProjectInputLabel", "project.deleteTypeNameBase");
+      setText("#cancelDeleteProject", "project.deleteCancel");
+      setText("#confirmDeleteProject", "project.deleteConfirm");
       setText("#customDialog .eyebrow", "custom.eyebrow");
       setText("#customDialog h2", "custom.title");
       setText("#customDialog .brief-grid label:nth-child(1) span", "custom.name");
@@ -125,6 +133,7 @@
       setAttr("#projectNarrative", "placeholder", "define.narrativePlaceholder");
       setAttr("#creditRequestEmail", "placeholder", "credit.emailPlaceholder");
       setAttr("#creditRequestReason", "placeholder", "credit.reasonPlaceholder");
+      setAttr("#deleteProjectInput", "placeholder", "project.deleteInputPlaceholder");
       setAttr("#memoInput", "placeholder", "memo.placeholder");
       setAttr("#interviewInput", "placeholder", "interview.placeholder");
     }

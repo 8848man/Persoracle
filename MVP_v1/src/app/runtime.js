@@ -97,7 +97,7 @@ const overlayUi = window.createPersoracleOverlayUi({
   document,
   escapeHTML,
   getToastElement: () => els.toast,
-  getDialogs: () => [els.personaDialog, els.creditDialog, els.libraryDialog, els.customDialog, els.interviewDialog]
+  getDialogs: () => [els.personaDialog, els.creditDialog, els.deleteProjectDialog, els.libraryDialog, els.customDialog, els.interviewDialog]
 });
 const projectStore = window.createPersoracleProjectStore({
   createProject: store.createProject,
@@ -114,6 +114,7 @@ const projectCardComponent = window.createPersoracleProjectCardComponent({
 });
 const projectWorkspacePage = window.createPersoracleProjectWorkspacePage({
   t,
+  escapeHTML,
   renderProjectCard,
   getProjectSignal
 });
@@ -367,6 +368,7 @@ let currentInterview = null;
 let summaryGenerationActive = false;
 let creditStatus = null;
 let creditStatusRequest = null;
+let pendingProjectDeletionId = "";
 let signalAnimation = {
   enabled: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   frame: null,
@@ -398,7 +400,7 @@ function cacheElements() {
     "resultGrid", "goInterviewStep", "metricStack", "insightList", "clearInsights", "memoInput", "saveMemo", "memoList",
     "toast", "personaDialog", "personaDialogContent", "creditDialog", "creditRemainingValue", "creditRefillValue", "creditBucketValue", "creditLiveStatus",
     "creditPolicyRefillCopy", "creditPolicyWeightCopy", "creditPolicyIdentityCopy", "creditCostList", "creditRequestEmail", "creditRequestReason",
-    "submitCreditRequest", "libraryDialog", "librarySearch", "libraryGrid", "customDialog",
+    "submitCreditRequest", "deleteProjectDialog", "deleteProjectNameValue", "deleteProjectInputLabel", "deleteProjectInput", "confirmDeleteProject", "libraryDialog", "librarySearch", "libraryGrid", "customDialog",
     "customPersonaForm", "customName", "customAge", "customGender", "customOccupation", "customGoal", "customPain",
     "saveCustomPersona", "interviewDialog", "interviewHeader", "messageList", "interviewInput", "sendInterview",
     "closeInterview"
@@ -471,6 +473,11 @@ function bindEvents() {
   });
 
   els.projectList.addEventListener("click", (event) => {
+    const deleteButton = event.target.closest("[data-delete-project]");
+    if (deleteButton) {
+      openDeleteProjectDialog(deleteButton.dataset.deleteProject);
+      return;
+    }
     const card = event.target.closest("[data-open-project]");
     if (!card) return;
     projectStore.openProject(state, card.dataset.openProject);
@@ -543,6 +550,9 @@ function bindEvents() {
       sendInterviewMessage();
     }
   });
+  if (els.deleteProjectInput) els.deleteProjectInput.addEventListener("input", updateDeleteProjectDialogState);
+  if (els.confirmDeleteProject) els.confirmDeleteProject.addEventListener("click", confirmDeleteProject);
+  if (els.deleteProjectDialog) els.deleteProjectDialog.addEventListener("close", resetDeleteProjectDialogState);
   els.closeInterview.addEventListener("click", closeInterviewWithSummary);
   if (els.submitCreditRequest) els.submitCreditRequest.addEventListener("click", submitCreditRequest);
 }
@@ -615,8 +625,104 @@ function createAndOpenProject() {
   return project;
 }
 
-function getActiveProject() {
+function getStoredActiveProject() {
   return projectStore.getActiveProject(state);
+}
+
+function createEmptyProjectView() {
+  return {
+    id: "",
+    name: "",
+    audience: "",
+    problem: "",
+    solution: "",
+    pricing: "",
+    alternative: "",
+    inputMode: "structured",
+    narrative: "",
+    syncState: { fieldCount: 0, missing: [], updatedAt: null },
+    summary: null,
+    selectedPersonaIds: [],
+    recommendedPersonaIds: [],
+    recommendationRefreshCount: 0,
+    personaInstances: {},
+    personaPatches: {},
+    personaPatchMeta: {},
+    customPersonas: [],
+    validationRuns: [],
+    insights: [],
+    interviewSummaries: [],
+    memos: [],
+    createdAt: "",
+    updatedAt: ""
+  };
+}
+
+function getActiveProject() {
+  return getStoredActiveProject() || createEmptyProjectView();
+}
+
+function findProjectById(projectId) {
+  if (!projectId) return null;
+  return state.projects.find((project) => project.id === projectId) || null;
+}
+
+function getProjectDisplayName(project) {
+  return project && project.name ? project.name : t("project.untitled");
+}
+
+function renderDeleteProjectDialog(project) {
+  const projectName = project && project.id ? getProjectDisplayName(project) : t("project.untitled");
+  if (els.deleteProjectNameValue) els.deleteProjectNameValue.textContent = projectName;
+  if (els.deleteProjectInputLabel) {
+    els.deleteProjectInputLabel.textContent = project && project.id
+      ? t("project.deleteTypeName", { name: projectName })
+      : t("project.deleteTypeNameBase");
+  }
+  updateDeleteProjectDialogState();
+}
+
+function openDeleteProjectDialog(projectId) {
+  const project = findProjectById(projectId);
+  if (!project || !els.deleteProjectDialog) return;
+  pendingProjectDeletionId = project.id;
+  if (els.deleteProjectInput) els.deleteProjectInput.value = "";
+  renderDeleteProjectDialog(project);
+  showDialog(els.deleteProjectDialog);
+  if (els.deleteProjectInput) els.deleteProjectInput.focus();
+}
+
+function updateDeleteProjectDialogState() {
+  if (!els.confirmDeleteProject) return;
+  const project = findProjectById(pendingProjectDeletionId);
+  const expectedName = project ? getProjectDisplayName(project) : "";
+  const typedName = els.deleteProjectInput ? els.deleteProjectInput.value.trim() : "";
+  els.confirmDeleteProject.disabled = !project || !expectedName || typedName !== expectedName;
+}
+
+function resetDeleteProjectDialogState() {
+  pendingProjectDeletionId = "";
+  if (els.deleteProjectInput) els.deleteProjectInput.value = "";
+  if (els.deleteProjectNameValue) els.deleteProjectNameValue.textContent = t("project.untitled");
+  if (els.deleteProjectInputLabel) els.deleteProjectInputLabel.textContent = t("project.deleteTypeNameBase");
+  if (els.confirmDeleteProject) els.confirmDeleteProject.disabled = true;
+}
+
+function confirmDeleteProject() {
+  const project = findProjectById(pendingProjectDeletionId);
+  if (!project) return;
+  const projectName = getProjectDisplayName(project);
+  const typedName = els.deleteProjectInput ? els.deleteProjectInput.value.trim() : "";
+  if (typedName !== projectName) {
+    updateDeleteProjectDialogState();
+    return;
+  }
+  const deletedProject = projectStore.deleteProject(state, project.id);
+  if (!deletedProject) return;
+  saveState();
+  if (els.deleteProjectDialog && els.deleteProjectDialog.open) els.deleteProjectDialog.close("confirm");
+  render();
+  showToast(t("toast.projectDeleted", { name: projectName }));
 }
 
 function handleAiRequestError(error) {
@@ -881,11 +987,15 @@ function pickBySeed(items, seed) {
 }
 
 function render() {
-  const project = getActiveProject();
+  const storedProject = getStoredActiveProject();
+  const project = storedProject || createEmptyProjectView();
   setBriefForm(project);
-  ensureRecommendations(project, false);
-  if (ensurePersonaInstances(project, [...project.recommendedPersonaIds, ...project.selectedPersonaIds])) saveState();
+  if (storedProject) {
+    ensureRecommendations(project, false);
+    if (ensurePersonaInstances(project, [...project.recommendedPersonaIds, ...project.selectedPersonaIds])) saveState();
+  }
   applyStaticTranslations();
+  if (pendingProjectDeletionId) renderDeleteProjectDialog(findProjectById(pendingProjectDeletionId));
   renderCreditStatus();
   renderViews();
   renderInputMode();
@@ -963,7 +1073,7 @@ function getMissingBriefFields(project) {
 }
 
 function renderWorkspace() {
-  const activeProject = getActiveProject();
+  const activeProject = getStoredActiveProject() || createEmptyProjectView();
   const rendered = projectWorkspacePage.renderWorkspacePage(state.projects, state.activeProjectId, activeProject);
   els.projectList.innerHTML = rendered.projectListHtml;
   els.activeProjectName.textContent = rendered.activeProjectName;
@@ -976,7 +1086,7 @@ function renderProjectCard(project, activeProjectId) {
 }
 
 function renderProjectChrome() {
-  const project = getActiveProject();
+  const project = getStoredActiveProject() || createEmptyProjectView();
   const rendered = projectWorkspacePage.renderProjectChrome(project);
   els.projectShellTitle.textContent = rendered.title;
   els.projectSignal.textContent = rendered.signal;
@@ -1040,9 +1150,9 @@ function renderInsightsAndMemos() {
 }
 
 function renderGlobalMetrics() {
-  const project = getActiveProject();
+  const project = getStoredActiveProject();
   const totalInsights = state.projects.reduce((sum, item) => sum + item.insights.length, 0);
-  els.heroSignal.textContent = String(getProjectSignal(project));
+  els.heroSignal.textContent = String(project ? getProjectSignal(project) : 0);
   els.heroProjects.textContent = String(state.projects.length);
   els.heroInsights.textContent = String(totalInsights);
 }

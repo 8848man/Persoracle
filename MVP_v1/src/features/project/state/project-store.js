@@ -47,14 +47,26 @@
       return getActiveProject(state);
     }
 
-    function getActiveProject(state) {
-      let project = state.projects.find((item) => item.id === state.activeProjectId);
-      if (!project) {
-        project = state.projects[0] || createProject();
-        if (!state.projects.length) state.projects.push(project);
-        state.activeProjectId = project.id;
+    function deleteProject(state, projectId) {
+      if (!state || !Array.isArray(state.projects) || !projectId) return null;
+      const index = state.projects.findIndex((item) => item.id === projectId);
+      if (index === -1) return null;
+      const deletingActiveProject = state.activeProjectId === projectId;
+      const deleted = state.projects.splice(index, 1)[0];
+      if (deletingActiveProject) {
+        const nextProject = state.projects[index] || state.projects[index - 1] || null;
+        state.activeProjectId = nextProject ? nextProject.id : "";
       }
-      return project;
+      state.ui.view = "workspace";
+      state.ui.step = "define";
+      return deleted;
+    }
+
+    function getActiveProject(state) {
+      if (!state || !Array.isArray(state.projects) || !state.projects.length) return null;
+      const project = state.projects.find((item) => item.id === state.activeProjectId) || state.projects[0];
+      if (project && state.activeProjectId !== project.id) state.activeProjectId = project.id;
+      return project || null;
     }
 
     return {
@@ -66,6 +78,7 @@
       getProjectLimit: () => projectLimit,
       createAndOpenProject,
       openProject,
+      deleteProject,
       getActiveProject
     };
   }

@@ -427,18 +427,24 @@ h3 {
   gap: 12px;
 }
 
+.project-card-shell {
+  position: relative;
+}
+
 .project-card {
   display: grid;
   gap: 14px;
   min-height: 220px;
-  padding: 16px;
+  width: 100%;
+  padding: 16px 16px 16px 16px;
+  padding-right: 96px;
   text-align: left;
   color: var(--ink);
   background: #fbfcfb;
   border: 1px solid var(--line);
 }
 
-.project-card.is-active {
+.project-card-shell.is-active .project-card {
   border-color: var(--signal);
   box-shadow: 0 0 0 3px rgba(244, 197, 66, 0.28);
 }
@@ -455,6 +461,34 @@ h3 {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: auto;
+}
+
+.project-card-delete {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  min-width: 0;
+}
+
+.empty-project-state {
+  display: grid;
+  gap: 10px;
+  min-height: 220px;
+  padding: 20px;
+  background: #fbfcfb;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+}
+
+.empty-project-state h3,
+.empty-project-state p {
+  margin: 0;
+}
+
+.empty-project-state p:not(.eyebrow) {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 .workspace-summary {
@@ -1240,6 +1274,10 @@ textarea:focus {
   width: min(860px, calc(100% - 28px));
 }
 
+.delete-project-dialog {
+  width: min(560px, calc(100% - 28px));
+}
+
 .dialog::backdrop {
   background: rgba(10, 16, 12, 0.54);
   backdrop-filter: blur(4px);
@@ -1265,6 +1303,41 @@ textarea:focus {
   justify-self: end;
   margin: -10px -10px -48px 0;
   box-shadow: 0 10px 24px rgba(19, 25, 20, 0.12);
+}
+
+.delete-dialog-eyebrow {
+  color: var(--accent-warm);
+}
+
+.delete-project-alert,
+.delete-project-name,
+.delete-project-input {
+  display: grid;
+  gap: 8px;
+}
+
+.delete-project-alert {
+  padding: 16px;
+  background: rgba(212, 79, 63, 0.08);
+  border: 1px solid rgba(212, 79, 63, 0.26);
+  border-radius: var(--radius);
+}
+
+.delete-project-alert strong,
+.delete-project-name strong {
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.delete-project-alert p,
+.delete-project-name span,
+.delete-project-input span {
+  margin: 0;
+}
+
+.delete-project-alert p {
+  color: var(--accent-warm);
+  font-weight: 900;
 }
 
 .dialog-toast {

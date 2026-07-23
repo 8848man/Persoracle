@@ -303,9 +303,13 @@ ${runtimeCode}
   const projectCardHtml = renderProjectCard(workspaceProject, workspaceProject.id);
   assert.strictEqual(projectCardHtml.includes("project-card"), true, "project card rendering keeps the project card class");
   assert.strictEqual(projectCardHtml.includes('data-open-project="'), true, "project card rendering keeps the open-project action");
+  assert.strictEqual(projectCardHtml.includes('data-delete-project="'), true, "project card rendering exposes the delete-project action");
   const workspaceView = projectWorkspacePage.renderWorkspacePage([workspaceProject], workspaceProject.id, workspaceProject);
   assert.strictEqual(workspaceView.projectListHtml.includes("project-card"), true, "workspace page rendering keeps project cards");
   assert.strictEqual(workspaceView.activeProjectName, "Signal Lab", "workspace page rendering preserves the active project title");
+  const emptyWorkspaceView = projectWorkspacePage.renderWorkspacePage([], "", createProject());
+  assert.strictEqual(emptyWorkspaceView.projectListHtml.includes("empty-project-state"), true, "workspace page rendering exposes the empty workspace state");
+  assert.strictEqual(emptyWorkspaceView.workspaceSignal, "0", "workspace empty state resets the workspace signal metric");
   const projectChrome = projectWorkspacePage.renderProjectChrome(workspaceProject);
   assert.strictEqual(projectChrome.title, "Signal Lab", "project chrome rendering preserves the project title");
   assert.strictEqual(projectChrome.selected, "2", "project chrome rendering preserves selected persona counts");
@@ -325,6 +329,24 @@ ${runtimeCode}
   assert.strictEqual(projectStore.canCreateProject(limitedState), false, "project creation is blocked once the local cap is reached");
   assert.strictEqual(projectStore.createAndOpenProject(limitedState), null, "project store blocks creating a fourth local project");
   assert.strictEqual(limitedState.projects.length, 3, "project creation limit does not mutate the stored project list");
+  const deletableState = {
+    activeProjectId: limitedState.projects[1].id,
+    projects: limitedState.projects.map((project) => ({ ...project })),
+    ui: { view: "project", step: "results" }
+  };
+  const deletedInactiveProject = projectStore.deleteProject(deletableState, deletableState.projects[0].id);
+  assert.strictEqual(Boolean(deletedInactiveProject), true, "project deletion returns the removed project");
+  assert.strictEqual(deletableState.projects.length, 2, "project deletion removes the project from the local workspace list");
+  assert.strictEqual(deletableState.activeProjectId, limitedState.projects[1].id, "project deletion preserves the active project when removing a different card");
+  assert.strictEqual(deletableState.ui.view, "workspace", "project deletion returns the user to the workspace view");
+  const singleProjectState = {
+    activeProjectId: workspaceProject.id,
+    projects: [{ ...workspaceProject }],
+    ui: { view: "project", step: "define" }
+  };
+  projectStore.deleteProject(singleProjectState, workspaceProject.id);
+  assert.strictEqual(singleProjectState.projects.length, 0, "project deletion can remove the final local project");
+  assert.strictEqual(singleProjectState.activeProjectId, "", "project deletion clears the active project id when the final project is removed");
   handleAiRequestError({ code: "insufficient_credits", credits: { remaining: 0, dailyRefillTarget: 100 } });
   assert.strictEqual(
     els.toast.textContent,
@@ -946,6 +968,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes('id="openCreditDialog"'), true, "home page exposes the credit status trigger in the header");
     assert.strictEqual(home.body.includes('id="goWorkspace"'), false, "home page no longer exposes the workspace shortcut button in the header");
     assert.strictEqual(home.body.includes('id="creditDialog"'), true, "home page exposes the credit dialog");
+    assert.strictEqual(home.body.includes('id="deleteProjectDialog"'), true, "home page exposes the guarded delete project dialog");
     assert.strictEqual(home.body.includes("./src/shared/constants/app-constants.js"), true, "home page loads the shared constants script");
     assert.strictEqual(home.body.includes("./src/shared/i18n/messages.js"), true, "home page loads the shared i18n script");
     assert.strictEqual(home.body.includes("./src/shared/i18n/static-translations.js"), true, "home page loads the static translations script");
