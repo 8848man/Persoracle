@@ -52,11 +52,7 @@ const VERCEL_HANDLER_PATH = path.join(MVP_ROOT, "server", "app", "create-vercel-
 const CREDIT_CONTROLLER_PATH = path.join(MVP_ROOT, "server", "controllers", "credit-controller.js");
 const CREDIT_BUCKET_RESOLVER_PATH = path.join(MVP_ROOT, "server", "services", "credit-bucket-resolver.js");
 const CREDIT_SERVICE_PATH = path.join(MVP_ROOT, "server", "services", "credit-service.js");
-const VERCEL_SHARED_API_PATH = path.join(MVP_ROOT, "api", "_shared.js");
-const VERCEL_HEALTH_API_PATH = path.join(MVP_ROOT, "api", "health.js");
-const VERCEL_CREDITS_API_PATH = path.join(MVP_ROOT, "api", "credits.js");
-const VERCEL_AI_PROJECT_SYNC_API_PATH = path.join(MVP_ROOT, "api", "ai", "project-sync.js");
-const VERCEL_PROJECT_SYNC_API_PATH = path.join(MVP_ROOT, "api", "projects", "sync.js");
+const VERCEL_API_INDEX_PATH = path.join(MVP_ROOT, "api", "index.js");
 const VERCEL_CONFIG_PATH = path.join(MVP_ROOT, "vercel.json");
 const VERCEL_IGNORE_PATH = path.join(MVP_ROOT, ".vercelignore");
 
@@ -1163,26 +1159,24 @@ async function exerciseVercelCharacterization() {
   });
 
   try {
-    const sharedHandler = loadFreshModule(VERCEL_SHARED_API_PATH);
-    const healthHandler = loadFreshModule(VERCEL_HEALTH_API_PATH);
-    const creditsHandler = loadFreshModule(VERCEL_CREDITS_API_PATH);
-    const legacyProjectSyncHandler = loadFreshModule(VERCEL_AI_PROJECT_SYNC_API_PATH);
-    const resourceProjectSyncHandler = loadFreshModule(VERCEL_PROJECT_SYNC_API_PATH);
+    const { normalizeVercelRequestUrl } = loadFreshModule(VERCEL_HANDLER_PATH);
+    const apiHandler = loadFreshModule(VERCEL_API_INDEX_PATH);
 
-    assert.strictEqual(typeof sharedHandler, "function", "shared Vercel adapter exports a request handler");
-    assert.strictEqual(healthHandler, sharedHandler, "health Vercel entry reuses the shared request handler");
-    assert.strictEqual(creditsHandler, sharedHandler, "credits Vercel entry reuses the shared request handler");
-    assert.strictEqual(legacyProjectSyncHandler, sharedHandler, "legacy AI Vercel entry reuses the shared request handler");
-    assert.strictEqual(resourceProjectSyncHandler, sharedHandler, "resource Vercel entry reuses the shared request handler");
+    assert.strictEqual(typeof apiHandler, "function", "Vercel API index exports a request handler");
+    assert.strictEqual(
+      normalizeVercelRequestUrl("/api/index?__vercel_api_path=projects/summary&draft=1"),
+      "/api/projects/summary?draft=1",
+      "Vercel rewrite normalization restores the original API pathname"
+    );
 
-    const server = http.createServer(healthHandler);
+    const server = http.createServer(apiHandler);
     await new Promise((resolve, reject) => {
       server.once("error", reject);
       server.listen(port, "127.0.0.1", resolve);
     });
 
     try {
-      const hostedSameOriginHealth = await requestJsonRequest(port, "/api/health", {
+      const hostedSameOriginHealth = await requestJsonRequest(port, "/api/index?__vercel_api_path=health", {
         headers: {
           Origin: "https://preview.persoracle.app",
           Host: "preview.persoracle.app"
@@ -1195,7 +1189,7 @@ async function exerciseVercelCharacterization() {
         "Vercel adapter preserves same-host CORS headers"
       );
 
-      const creditStatus = await requestJsonRequest(port, "/api/credits", {
+      const creditStatus = await requestJsonRequest(port, "/api/index?__vercel_api_path=credits", {
         headers: {
           Host: "preview.persoracle.app"
         }
@@ -1210,7 +1204,17 @@ async function exerciseVercelCharacterization() {
     const vercelConfig = JSON.parse(fs.readFileSync(VERCEL_CONFIG_PATH, "utf8"));
     assert.strictEqual(vercelConfig.buildCommand, "npm run build:public", "Vercel config preserves the public build command");
     assert.strictEqual(vercelConfig.outputDirectory, "public", "Vercel config serves the generated public directory");
-    assert.strictEqual(vercelConfig.functions["api/**/*.js"].maxDuration, 60, "Vercel config preserves the API function timeout");
+    assert.strictEqual(vercelConfig.functions["api/index.js"].maxDuration, 60, "Vercel config preserves the API function timeout");
+    assert.deepStrictEqual(
+      vercelConfig.rewrites,
+      [
+        {
+          source: "/api/:path*",
+          destination: "/api/index?__vercel_api_path=:path*"
+        }
+      ],
+      "Vercel config routes every API path through the single deployment adapter"
+    );
 
     const vercelIgnore = fs.readFileSync(VERCEL_IGNORE_PATH, "utf8");
     assert.strictEqual(vercelIgnore.includes("tests/"), true, "Vercel ignore excludes local test artifacts");
@@ -1271,11 +1275,7 @@ async function main() {
   syntaxCheck(CREDIT_CONTROLLER_PATH);
   syntaxCheck(CREDIT_BUCKET_RESOLVER_PATH);
   syntaxCheck(CREDIT_SERVICE_PATH);
-  syntaxCheck(VERCEL_SHARED_API_PATH);
-  syntaxCheck(VERCEL_HEALTH_API_PATH);
-  syntaxCheck(VERCEL_CREDITS_API_PATH);
-  syntaxCheck(VERCEL_AI_PROJECT_SYNC_API_PATH);
-  syntaxCheck(VERCEL_PROJECT_SYNC_API_PATH);
+  syntaxCheck(VERCEL_API_INDEX_PATH);
   await exerciseAppCharacterization();
   exercisePublicBuildCharacterization();
   await exerciseCreditServiceCharacterization();
