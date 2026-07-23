@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Persoracle Signal Lab MVP v1</title>
+    <link rel="icon" type="image/svg+xml" href="./assets/favicons/favicon-signal-p.svg" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body data-view="landing">
@@ -17,6 +18,10 @@
           </span>
         </button>
         <nav class="top-actions" aria-label="Workspace actions">
+          <button class="btn secondary credit-status-button" id="openCreditDialog" type="button" aria-haspopup="dialog">
+            <span id="creditButtonLabel">Credits</span>
+            <strong id="creditBalance">--</strong>
+          </button>
           <button class="btn secondary" id="goWorkspace" type="button">Workspace</button>
           <button class="btn secondary" id="languageToggle" type="button">Language</button>
         </nav>
@@ -294,6 +299,77 @@
       </form>
     </dialog>
 
+    <dialog id="creditDialog" class="dialog credit-dialog">
+      <form method="dialog" class="dialog-body">
+        <button class="icon-btn dialog-close" value="cancel" aria-label="Close" type="submit">x</button>
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow" id="creditDialogEyebrow">AI usage policy</p>
+            <h2 id="creditDialogTitle">Credits & token requests</h2>
+          </div>
+        </div>
+        <div class="credit-metrics">
+          <div class="summary-metric">
+            <span id="creditRemainingLabel">Remaining credits</span>
+            <strong id="creditRemainingValue">--</strong>
+          </div>
+          <div class="summary-metric">
+            <span id="creditRefillLabel">Daily refill floor</span>
+            <strong id="creditRefillValue">--</strong>
+          </div>
+          <div class="summary-metric">
+            <span id="creditBucketLabel">Current bucket</span>
+            <strong id="creditBucketValue">--</strong>
+          </div>
+        </div>
+        <div class="storage-note" id="creditLiveNote">
+          <strong id="creditLiveTitle">Live policy</strong>
+          <span id="creditLiveStatus">Loads from the connected Persoracle server when available.</span>
+        </div>
+        <div class="summary-grid">
+          <div class="summary-point">
+            <span id="creditPolicyRefillLabel">Daily refill</span>
+            <p id="creditPolicyRefillCopy">Balances below the floor refill on the next daily reset.</p>
+          </div>
+          <div class="summary-point">
+            <span id="creditPolicyWeightLabel">Weighted requests</span>
+            <p id="creditPolicyWeightCopy">Each AI action consumes weighted credits.</p>
+          </div>
+          <div class="summary-point">
+            <span id="creditPolicyIdentityLabel">Hosted identity</span>
+            <p id="creditPolicyIdentityCopy">This MVP meters the current browser bucket. Hosted production should bind credits to verified auth.</p>
+          </div>
+        </div>
+        <div>
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow" id="creditCostEyebrow">Current weights</p>
+              <h3 id="creditCostTitle">Cost by AI action</h3>
+            </div>
+          </div>
+          <div id="creditCostList" class="credit-cost-list"></div>
+        </div>
+        <div class="brief-grid credit-request-grid">
+          <label class="wide">
+            <span id="creditRequestEmailLabel">Contact email</span>
+            <input id="creditRequestEmail" type="email" autocomplete="email" />
+          </label>
+          <label class="wide">
+            <span id="creditRequestReasonLabel">Why do you need more tokens?</span>
+            <textarea id="creditRequestReason" rows="4"></textarea>
+          </label>
+        </div>
+        <div class="storage-note">
+          <strong id="creditRequestNoteTitle">Manual review</strong>
+          <span id="creditRequestNoteCopy">Token requests create a Firebase record for manual review. Credits are not granted automatically.</span>
+        </div>
+        <div class="dialog-actions">
+          <button class="btn secondary" id="closeCreditDialog" value="cancel" type="submit">Close</button>
+          <button class="btn primary" id="submitCreditRequest" type="button">Request tokens</button>
+        </div>
+      </form>
+    </dialog>
+
     <dialog id="libraryDialog" class="dialog library-dialog">
       <form method="dialog" class="dialog-body">
         <button class="icon-btn dialog-close" value="cancel" aria-label="Close" type="submit">x</button>
@@ -371,6 +447,7 @@
     <script src="./src/shared/i18n/messages.js" defer></script>
     <script src="./src/shared/i18n/static-translations.js" defer></script>
     <script src="./src/shared/utils/runtime-utils.js" defer></script>
+    <script src="./src/shared/services/credit-request-service.js" defer></script>
     <script src="./src/shared/services/api-client.js" defer></script>
     <script src="./src/shared/state/app-store.js" defer></script>
     <script src="./src/shared/state/ui-store.js" defer></script>

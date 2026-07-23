@@ -8,13 +8,16 @@ function isAllowedOrigin(origin) {
   }
 }
 
-function setCorsHeaders(req, res) {
+function setCorsHeaders(req, res, extraAllowedHeaders = []) {
   const origin = req.headers.origin;
   if (origin && isAllowedOrigin(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
   }
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  const allowedHeaders = ["Content-Type", ...extraAllowedHeaders]
+    .map((value) => String(value || "").trim())
+    .filter(Boolean);
+  res.setHeader("Access-Control-Allow-Headers", [...new Set(allowedHeaders)].join(", "));
   res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
 }
 

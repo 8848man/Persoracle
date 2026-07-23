@@ -7,18 +7,18 @@ const {
   INTERVIEW_SUMMARY_SCHEMA
 } = require("../dto/ai-response-schemas");
 
-function createAiService({ aiProvider }) {
+function createAiService({ aiProvider, creditService }) {
   return {
-    generateProjectSync: (body) => generateProjectSync(body, aiProvider),
-    generateProjectSummary: (body) => generateProjectSummary(body, aiProvider),
-    generatePersonaRecommendation: (body) => generatePersonaRecommendation(body, aiProvider),
-    generatePersonaValidation: (body) => generatePersonaValidation(body, aiProvider),
-    generatePersonaInterview: (body) => generatePersonaInterview(body, aiProvider),
-    generateInterviewSummary: (body) => generateInterviewSummary(body, aiProvider)
+    generateProjectSync: (body, requestMeta) => generateProjectSync(body, aiProvider, creditService, requestMeta),
+    generateProjectSummary: (body, requestMeta) => generateProjectSummary(body, aiProvider, creditService, requestMeta),
+    generatePersonaRecommendation: (body, requestMeta) => generatePersonaRecommendation(body, aiProvider, creditService, requestMeta),
+    generatePersonaValidation: (body, requestMeta) => generatePersonaValidation(body, aiProvider, creditService, requestMeta),
+    generatePersonaInterview: (body, requestMeta) => generatePersonaInterview(body, aiProvider, creditService, requestMeta),
+    generateInterviewSummary: (body, requestMeta) => generateInterviewSummary(body, aiProvider, creditService, requestMeta)
   };
 }
 
-async function generateProjectSync(body, aiProvider) {
+async function generateProjectSync(body, aiProvider, creditService, requestMeta) {
   const prompt = [
     "You are the Persoracle project brief sync filter.",
     `Return concise ${body.lang} JSON only.`,
@@ -28,10 +28,10 @@ async function generateProjectSync(body, aiProvider) {
     "Narrative:",
     body.narrative
   ].join("\n");
-  return aiProvider.callJson(prompt, 900, PROJECT_SYNC_SCHEMA);
+  return callMeteredJson("projectSync", prompt, 900, PROJECT_SYNC_SCHEMA, aiProvider, creditService, requestMeta);
 }
 
-async function generateProjectSummary(body, aiProvider) {
+async function generateProjectSummary(body, aiProvider, creditService, requestMeta) {
   const prompt = [
     "You are the Persoracle Project Summary generator.",
     `Return ${body.lang} JSON only. Do not invent facts beyond the project brief.`,
@@ -49,10 +49,10 @@ async function generateProjectSummary(body, aiProvider) {
       alternative: body.project.alternative || ""
     })
   ].join("\n");
-  return aiProvider.callJson(prompt, 1400, PROJECT_SUMMARY_SCHEMA);
+  return callMeteredJson("projectSummary", prompt, 1400, PROJECT_SUMMARY_SCHEMA, aiProvider, creditService, requestMeta);
 }
 
-async function generatePersonaRecommendation(body, aiProvider) {
+async function generatePersonaRecommendation(body, aiProvider, creditService, requestMeta) {
   const prompt = [
     "You are the Persoracle Persona recommender.",
     `Return ${body.lang} JSON only.`,
@@ -78,10 +78,10 @@ async function generatePersonaRecommendation(body, aiProvider) {
     "Candidate Personas JSON:",
     JSON.stringify(body.personas.map(compactPersonaForPrompt))
   ].join("\n");
-  return aiProvider.callJson(prompt, 1800, PERSONA_RECOMMENDATION_SCHEMA);
+  return callMeteredJson("personaRecommendation", prompt, 1800, PERSONA_RECOMMENDATION_SCHEMA, aiProvider, creditService, requestMeta);
 }
 
-async function generatePersonaValidation(body, aiProvider) {
+async function generatePersonaValidation(body, aiProvider, creditService, requestMeta) {
   const prompt = [
     "You are the Persoracle Persona Validation engine.",
     `Return ${body.lang} JSON only.`,
@@ -103,10 +103,10 @@ async function generatePersonaValidation(body, aiProvider) {
     "Selected Personas JSON:",
     JSON.stringify(body.personas.map(compactPersonaForPrompt))
   ].join("\n");
-  return aiProvider.callJson(prompt, 3200, PERSONA_VALIDATION_SCHEMA);
+  return callMeteredJson("personaValidation", prompt, 3200, PERSONA_VALIDATION_SCHEMA, aiProvider, creditService, requestMeta);
 }
 
-async function generatePersonaInterview(body, aiProvider) {
+async function generatePersonaInterview(body, aiProvider, creditService, requestMeta) {
   const prompt = [
     "You are answering as the selected Persoracle Persona in a follow-up interview.",
     `Return ${body.lang} JSON only.`,
@@ -130,10 +130,10 @@ async function generatePersonaInterview(body, aiProvider) {
     "Recent Messages JSON:",
     JSON.stringify(body.messages)
   ].join("\n");
-  return aiProvider.callJson(prompt, 1200, PERSONA_INTERVIEW_SCHEMA);
+  return callMeteredJson("personaInterview", prompt, 1200, PERSONA_INTERVIEW_SCHEMA, aiProvider, creditService, requestMeta);
 }
 
-async function generateInterviewSummary(body, aiProvider) {
+async function generateInterviewSummary(body, aiProvider, creditService, requestMeta) {
   const prompt = [
     "You are the Persoracle Interview Summary and Insight extractor.",
     `Return ${body.lang} JSON only.`,
@@ -157,7 +157,15 @@ async function generateInterviewSummary(body, aiProvider) {
     "Interview Messages JSON:",
     JSON.stringify(body.messages)
   ].join("\n");
-  return aiProvider.callJson(prompt, 1600, INTERVIEW_SUMMARY_SCHEMA);
+  return callMeteredJson("interviewSummary", prompt, 1600, INTERVIEW_SUMMARY_SCHEMA, aiProvider, creditService, requestMeta);
+}
+
+async function callMeteredJson(actionKey, prompt, maxOutputTokens, responseSchema, aiProvider, creditService, requestMeta) {
+  if (typeof aiProvider.hasKey === "function" && !aiProvider.hasKey()) {
+    return aiProvider.callJson(prompt, maxOutputTokens, responseSchema);
+  }
+  creditService.consume(requestMeta && requestMeta.bucketId, actionKey);
+  return aiProvider.callJson(prompt, maxOutputTokens, responseSchema);
 }
 
 function compactPersonaForPrompt(persona) {

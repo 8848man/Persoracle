@@ -12,6 +12,7 @@ const SHARED_CONSTANTS_PATH = path.join(MVP_ROOT, "src", "shared", "constants", 
 const SHARED_I18N_PATH = path.join(MVP_ROOT, "src", "shared", "i18n", "messages.js");
 const STATIC_TRANSLATIONS_PATH = path.join(MVP_ROOT, "src", "shared", "i18n", "static-translations.js");
 const RUNTIME_UTILS_PATH = path.join(MVP_ROOT, "src", "shared", "utils", "runtime-utils.js");
+const CREDIT_REQUEST_SERVICE_PATH = path.join(MVP_ROOT, "src", "shared", "services", "credit-request-service.js");
 const API_CLIENT_PATH = path.join(MVP_ROOT, "src", "shared", "services", "api-client.js");
 const SHARED_STATE_PATH = path.join(MVP_ROOT, "src", "shared", "state", "app-store.js");
 const UI_STATE_PATH = path.join(MVP_ROOT, "src", "shared", "state", "ui-store.js");
@@ -44,6 +45,9 @@ const SUMMARY_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "summary", "
 const SUMMARY_WORKFLOW_PATH = path.join(MVP_ROOT, "src", "features", "summary", "services", "summary-workflow.js");
 const APP_ROUTER_PATH = path.join(MVP_ROOT, "src", "app", "router.js");
 const SERVER_PATH = path.join(MVP_ROOT, "server.js");
+const CREDIT_CONTROLLER_PATH = path.join(MVP_ROOT, "server", "controllers", "credit-controller.js");
+const CREDIT_BUCKET_RESOLVER_PATH = path.join(MVP_ROOT, "server", "services", "credit-bucket-resolver.js");
+const CREDIT_SERVICE_PATH = path.join(MVP_ROOT, "server", "services", "credit-service.js");
 
 class ClassList {
   constructor() {
@@ -105,6 +109,7 @@ async function exerciseAppCharacterization() {
   const sharedI18nCode = fs.readFileSync(SHARED_I18N_PATH, "utf8");
   const staticTranslationsCode = fs.readFileSync(STATIC_TRANSLATIONS_PATH, "utf8");
   const runtimeUtilsCode = fs.readFileSync(RUNTIME_UTILS_PATH, "utf8");
+  const creditRequestServiceCode = fs.readFileSync(CREDIT_REQUEST_SERVICE_PATH, "utf8");
   const apiClientCode = fs.readFileSync(API_CLIENT_PATH, "utf8");
   const sharedStateCode = fs.readFileSync(SHARED_STATE_PATH, "utf8");
   const uiStateCode = fs.readFileSync(UI_STATE_PATH, "utf8");
@@ -157,6 +162,7 @@ async function exerciseAppCharacterization() {
       matchMedia: () => ({ matches: false }),
       setTimeout,
       clearTimeout,
+      crypto: { randomUUID: () => "test-credit-bucket-id" },
       location: {
         protocol: "http:",
         hostname: "127.0.0.1",
@@ -181,6 +187,7 @@ ${sharedConstantsCode}
 ${sharedI18nCode}
 ${staticTranslationsCode}
 ${runtimeUtilsCode}
+${creditRequestServiceCode}
 ${apiClientCode}
 ${sharedStateCode}
 ${uiStateCode}
@@ -293,6 +300,50 @@ ${runtimeCode}
   assert.strictEqual(els.projectList.innerHTML.includes("project-card"), true, "workspace DOM rendering still mounts project cards");
   assert.strictEqual(els.activeProjectName.textContent, "Signal Lab", "workspace DOM rendering still exposes the active project title");
   assert.strictEqual(els.projectSelected.textContent, "2", "project chrome DOM rendering still exposes selected persona counts");
+  const limitedState = {
+    activeProjectId: "",
+    projects: [createProject({ name: "One" }), createProject({ name: "Two" }), createProject({ name: "Three" })],
+    ui: { view: "workspace", step: "define" }
+  };
+  assert.strictEqual(projectStore.getProjectLimit(), 3, "project creation limit stays capped at three local projects");
+  assert.strictEqual(projectStore.canCreateProject(limitedState), false, "project creation is blocked once the local cap is reached");
+  assert.strictEqual(projectStore.createAndOpenProject(limitedState), null, "project store blocks creating a fourth local project");
+  assert.strictEqual(limitedState.projects.length, 3, "project creation limit does not mutate the stored project list");
+  handleAiRequestError({ code: "insufficient_credits", credits: { remaining: 0, dailyRefillTarget: 100 } });
+  assert.strictEqual(
+    els.toast.textContent,
+    t("toast.creditLimitReached", { remaining: 0, refill: 100 }),
+    "credit exhaustion surfaces through the localized toast contract"
+  );
+  let capturedCreditHeaders = null;
+  const verifyingClient = window.createPersoracleApiClient({
+    fetch: async (_path, options = {}) => {
+      capturedCreditHeaders = options.headers;
+      return {
+        ok: true,
+        json: async () => ({
+          result: {
+            bucketId: "browser-abc123def456",
+            remaining: 88,
+            dailyRefillTarget: 100,
+            headerName: "x-persoracle-user-id",
+            costs: { projectSync: 1 }
+          }
+        })
+      };
+    },
+    location: { protocol: "http:", hostname: "127.0.0.1" },
+    storage: localStorage,
+    crypto: { randomUUID: () => "abc123def456" },
+    bucketStorageKey: "test.credit.bucket",
+    setTimeout,
+    clearTimeout
+  });
+  assert.strictEqual(verifyingClient.getCreditBucketId(), "browser-abc123def456", "API client creates a stable browser bucket id");
+  assert.strictEqual(verifyingClient.getCreditBucketId(), "browser-abc123def456", "API client reuses the stored browser bucket id");
+  const creditSnapshot = await verifyingClient.getCreditStatus();
+  assert.strictEqual(capturedCreditHeaders["x-persoracle-user-id"], "browser-abc123def456", "credit status requests carry the resolved bucket header");
+  assert.strictEqual(creditSnapshot.remaining, 88, "credit status requests preserve the response payload");
   state.projects = [blank];
   state.activeProjectId = blank.id;
   assert.strictEqual(countFilledBriefFields(blank), 2, "filled brief fields are counted consistently");
@@ -647,7 +698,7 @@ function requestText(port, pathname) {
         body += chunk;
       });
       response.on("end", () => {
-        resolve({ statusCode: response.statusCode, body });
+        resolve({ statusCode: response.statusCode, body, headers: response.headers });
       });
     });
     request.on("error", reject);
@@ -670,15 +721,60 @@ async function waitForServer(port) {
   throw lastError || new Error("server did not start");
 }
 
+async function exerciseCreditServiceCharacterization() {
+  const { createCreditService } = require(CREDIT_SERVICE_PATH);
+  const statePath = path.join(MVP_ROOT, "tests", `.credit-state-${Date.now()}.json`);
+  let nowValue = new Date("2026-07-23T09:00:00+09:00");
+  const creditService = createCreditService({
+    storagePath: statePath,
+    defaultBucketId: "local-default-user",
+    dailyRefillTarget: 100,
+    costs: { projectSync: 5 },
+    now: () => nowValue
+  });
+
+  try {
+    const firstCharge = creditService.consume("user-alpha", "projectSync");
+    assert.strictEqual(firstCharge.bucketId, "user-alpha", "credit service charges the explicitly resolved bucket");
+    assert.strictEqual(firstCharge.remaining, 95, "credit service deducts the configured weighted request cost");
+    assert.strictEqual(creditService.getSnapshot("user-alpha").remaining, 95, "credit service persists the remaining balance per bucket");
+    assert.strictEqual(creditService.getSnapshot("user-bravo").remaining, 100, "credit service keeps independent balances for other buckets");
+
+    nowValue = new Date("2026-07-24T09:00:00+09:00");
+    const nextDayCharge = creditService.consume("user-alpha", "projectSync");
+    assert.strictEqual(nextDayCharge.remaining, 95, "daily refill restores the floor before the next day's first charge");
+    assert.strictEqual(nextDayCharge.lastRefillDate, "2026-07-24", "daily refill records the new local refill date");
+
+    fs.writeFileSync(statePath, JSON.stringify({
+      version: 1,
+      bucketId: "legacy-user",
+      remainingCredits: 61,
+      lastRefillDate: "2026-07-24",
+      updatedAt: "2026-07-24T00:00:00.000Z"
+    }, null, 2));
+    const migratedLegacySnapshot = creditService.getSnapshot("legacy-user");
+    assert.strictEqual(migratedLegacySnapshot.remaining, 61, "credit service migrates the previous single-bucket ledger shape");
+    assert.strictEqual(creditService.getSnapshot("fresh-user").remaining, 100, "credit service still initializes new buckets at the configured refill floor");
+  } finally {
+    fs.rmSync(statePath, { force: true });
+  }
+}
+
 async function exerciseServerCharacterization() {
   const port = 41000 + Math.floor(Math.random() * 10000);
+  const creditStatePath = path.join(MVP_ROOT, "tests", `.server-credit-state-${port}.json`);
   const child = spawn(process.execPath, [SERVER_PATH], {
     cwd: MVP_ROOT,
     env: {
       ...process.env,
       PERSORACLE_LOCAL_PORT: String(port),
-      GEMINI_API_KEY: "",
-      GEMINI_MODEL: "gemini-2.5-flash"
+      GEMINI_API_KEY: "local-test-key",
+      GEMINI_MODEL: "gemini-2.5-flash",
+      PERSORACLE_CREDIT_STATE_PATH: creditStatePath,
+      PERSORACLE_DEFAULT_CREDIT_BUCKET_ID: "local-default-user",
+      PERSORACLE_CREDIT_BUCKET_HEADER: "x-persoracle-user-id",
+      PERSORACLE_DAILY_CREDIT_FLOOR: "2",
+      PERSORACLE_PROJECT_SYNC_REQUEST_CREDIT: "5"
     },
     stdio: ["ignore", "pipe", "pipe"]
   });
@@ -689,6 +785,23 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(health.body.ok, true, "health endpoint reports ok");
     assert.strictEqual(health.body.model, "gemini-2.5-flash", "health endpoint preserves default Gemini model");
     assert.strictEqual(typeof health.body.hasKey, "boolean", "health endpoint reports Gemini key availability as a boolean");
+
+    const defaultCreditStatus = await requestJsonRequest(port, "/api/credits", {
+      headers: {}
+    });
+    assert.strictEqual(defaultCreditStatus.statusCode, 200, "credit status endpoint returns 200");
+    assert.strictEqual(defaultCreditStatus.body.result.bucketId, "local-default-user", "credit status endpoint exposes the default bucket id");
+    assert.strictEqual(defaultCreditStatus.body.result.remaining, 2, "credit status endpoint exposes the current remaining balance");
+    assert.strictEqual(defaultCreditStatus.body.result.source, "default", "credit status endpoint reports when the default bucket is used");
+    assert.strictEqual(defaultCreditStatus.body.result.headerName, "x-persoracle-user-id", "credit status endpoint exposes the configured bucket header");
+
+    const headerCreditStatus = await requestJsonRequest(port, "/api/credits", {
+      headers: { "x-persoracle-user-id": "user-123" }
+    });
+    assert.strictEqual(headerCreditStatus.statusCode, 200, "credit status endpoint accepts an explicit bucket header");
+    assert.strictEqual(headerCreditStatus.body.result.bucketId, "user-123", "credit status endpoint resolves the bucket from the configured header");
+    assert.strictEqual(headerCreditStatus.body.result.remaining, 2, "explicit buckets start with their own balance");
+    assert.strictEqual(headerCreditStatus.body.result.source, "header", "credit status endpoint reports when a header bucket is used");
 
     const legacyProjectSyncRoute = await requestJsonRequest(port, "/api/ai/project-sync", {
       method: "POST",
@@ -732,12 +845,27 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(restfulInterviewSummaryRoute.statusCode, 400, "REST interview summary alias preserves invalid JSON status");
     assert.deepStrictEqual(restfulInterviewSummaryRoute.body, legacyInterviewSummaryRoute.body, "REST interview summary alias preserves the legacy error payload");
 
+    const insufficientCreditsRoute = await requestJsonRequest(port, "/api/ai/project-sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-persoracle-user-id": "user-123" },
+      body: JSON.stringify({ narrative: "Target: teams\nProblem: scheduling", lang: "en" })
+    });
+    assert.strictEqual(insufficientCreditsRoute.statusCode, 429, "AI routes block requests when weighted credits are insufficient");
+    assert.strictEqual(insufficientCreditsRoute.body.error.code, "insufficient_credits", "credit exhaustion preserves a stable error code");
+    assert.strictEqual(insufficientCreditsRoute.body.error.credits.bucketId, "user-123", "credit exhaustion stays scoped to the resolved request bucket");
+    assert.strictEqual(insufficientCreditsRoute.body.error.credits.required, 5, "credit exhaustion reports the required weighted request cost");
+    assert.strictEqual(insufficientCreditsRoute.body.error.credits.remaining, 2, "credit exhaustion reports the remaining daily balance");
+
     const home = await requestText(port, "/");
     assert.strictEqual(home.statusCode, 200, "home page is served");
+    assert.strictEqual(home.body.includes('./assets/favicons/favicon-signal-p.svg'), true, "home page exposes the selected SVG favicon");
+    assert.strictEqual(home.body.includes('id="openCreditDialog"'), true, "home page exposes the credit status trigger in the header");
+    assert.strictEqual(home.body.includes('id="creditDialog"'), true, "home page exposes the credit dialog");
     assert.strictEqual(home.body.includes("./src/shared/constants/app-constants.js"), true, "home page loads the shared constants script");
     assert.strictEqual(home.body.includes("./src/shared/i18n/messages.js"), true, "home page loads the shared i18n script");
     assert.strictEqual(home.body.includes("./src/shared/i18n/static-translations.js"), true, "home page loads the static translations script");
     assert.strictEqual(home.body.includes("./src/shared/utils/runtime-utils.js"), true, "home page loads the shared runtime utils script");
+    assert.strictEqual(home.body.includes("./src/shared/services/credit-request-service.js"), true, "home page loads the credit request service script");
     assert.strictEqual(home.body.includes("./src/shared/services/api-client.js"), true, "home page loads the shared API client script");
     assert.strictEqual(home.body.includes("./src/shared/state/app-store.js"), true, "home page loads the shared state script");
     assert.strictEqual(home.body.includes("./src/shared/state/ui-store.js"), true, "home page loads the UI state script");
@@ -781,6 +909,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleRuntimeUtils"), true, "app runtime reads the shared runtime utils boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleStaticTranslations"), true, "app runtime reads the static translations boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleAvatarRenderer"), true, "app runtime reads the shared avatar boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoracleCreditRequestService"), true, "app runtime reads the credit request service boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleApiClient"), true, "app runtime reads the shared API client boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleProjectCardComponent"), true, "app runtime reads the project card component boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleProjectWorkspacePage"), true, "app runtime reads the workspace page boundary");
@@ -819,6 +948,14 @@ async function exerciseServerCharacterization() {
     const runtimeUtilsJs = await requestText(port, "/src/shared/utils/runtime-utils.js");
     assert.strictEqual(runtimeUtilsJs.statusCode, 200, "shared runtime utils script is served");
     assert.strictEqual(runtimeUtilsJs.body.includes("createPersoracleRuntimeUtils"), true, "shared runtime utils script exports the runtime utils factory");
+
+    const faviconSvg = await requestText(port, "/assets/favicons/favicon-signal-p.svg");
+    assert.strictEqual(faviconSvg.statusCode, 200, "selected SVG favicon is served");
+    assert.strictEqual(faviconSvg.headers["content-type"], "image/svg+xml", "selected SVG favicon preserves the SVG content type");
+
+    const creditRequestServiceJs = await requestText(port, "/src/shared/services/credit-request-service.js");
+    assert.strictEqual(creditRequestServiceJs.statusCode, 200, "credit request service script is served");
+    assert.strictEqual(creditRequestServiceJs.body.includes("createPersoracleCreditRequestService"), true, "credit request service script exports the credit request service factory");
 
     const apiClientJs = await requestText(port, "/src/shared/services/api-client.js");
     assert.strictEqual(apiClientJs.statusCode, 200, "shared API client script is served");
@@ -940,6 +1077,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(appRouterJs.body.includes("createPersoracleAppRouter"), true, "app router script exports the app router factory");
   } finally {
     child.kill();
+    fs.rmSync(creditStatePath, { force: true });
   }
 }
 
@@ -950,6 +1088,7 @@ async function main() {
   syntaxCheck(SHARED_I18N_PATH);
   syntaxCheck(STATIC_TRANSLATIONS_PATH);
   syntaxCheck(RUNTIME_UTILS_PATH);
+  syntaxCheck(CREDIT_REQUEST_SERVICE_PATH);
   syntaxCheck(API_CLIENT_PATH);
   syntaxCheck(SHARED_STATE_PATH);
   syntaxCheck(UI_STATE_PATH);
@@ -982,7 +1121,11 @@ async function main() {
   syntaxCheck(SUMMARY_WORKFLOW_PATH);
   syntaxCheck(APP_ROUTER_PATH);
   syntaxCheck(SERVER_PATH);
+  syntaxCheck(CREDIT_CONTROLLER_PATH);
+  syntaxCheck(CREDIT_BUCKET_RESOLVER_PATH);
+  syntaxCheck(CREDIT_SERVICE_PATH);
   await exerciseAppCharacterization();
+  await exerciseCreditServiceCharacterization();
   await exerciseServerCharacterization();
   console.log("MVP v1 characterization checks passed.");
 }

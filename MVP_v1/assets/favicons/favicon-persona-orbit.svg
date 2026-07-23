@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-labelledby="title desc">
+  <title id="title">Persoracle persona orbit favicon</title>
+  <desc id="desc">A compact Persona signal mark with an orbiting point.</desc>
+  <rect width="32" height="32" rx="8" fill="#151815"/>
+  <circle cx="16" cy="12" r="4.2" fill="#ffffff"/>
+  <path d="M8.8 25.2c1.2-4 3.8-6.2 7.2-6.2s6 2.2 7.2 6.2" fill="none" stroke="#ffffff" stroke-linecap="round" stroke-width="3.2"/>
+  <ellipse cx="16" cy="16" rx="11" ry="7.2" fill="none" stroke="#087f6f" stroke-width="2" transform="rotate(-25 16 16)"/>
+  <circle cx="24.2" cy="10.1" r="2.8" fill="#f4c542"/>
+</svg>

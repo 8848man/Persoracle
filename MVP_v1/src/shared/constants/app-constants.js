@@ -1,6 +1,10 @@
 (function registerPersoracleSharedConstants(globalObject) {
 const STORAGE_KEY = "persoracle.signalLab.mvp.v1";
 const ASSET_BASE = "../design-system-samples/persona-presets/avatars/";
+const MAX_LOCAL_PROJECTS = 3;
+const CREDIT_BUCKET_STORAGE_KEY = `${STORAGE_KEY}.creditBucketId`;
+const CREDIT_REQUEST_COOLDOWN_STORAGE_KEY = `${STORAGE_KEY}.creditRequestCooldownAt`;
+const CREDIT_REQUEST_COOLDOWN_MS = 5 * 60 * 1000;
 
 const PERSONA_ROWS = `
 PP-001|Startup CTO|30s|Woman|B2B SaaS technical leader|Speed, integration risk, maintainability|pp-001-startup-cto.png|Ship useful software without creating operational debt.|Vendor claims often hide integration and maintenance costs.|medium|medium|pragmatic|b2b,saas,api,developer,security,integration,technical
@@ -176,6 +180,10 @@ const EXAMPLE_BRIEFS = {
 globalObject.PersoracleSharedConstants = {
   STORAGE_KEY,
   ASSET_BASE,
+  MAX_LOCAL_PROJECTS,
+  CREDIT_BUCKET_STORAGE_KEY,
+  CREDIT_REQUEST_COOLDOWN_STORAGE_KEY,
+  CREDIT_REQUEST_COOLDOWN_MS,
   PRESET_PERSONAS,
   PERSONA_INSTANCE_NAME_POOLS,
   SUPPORTED_LANGS,

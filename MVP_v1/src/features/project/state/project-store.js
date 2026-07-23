@@ -1,5 +1,9 @@
 (function registerPersoracleProjectStore(globalObject) {
   function createPersoracleProjectStore(deps) {
+    const projectLimit = Number.isFinite(Number(deps.projectLimit)) && Number(deps.projectLimit) > 0
+      ? Number(deps.projectLimit)
+      : 3;
+
     function createProject(seed = {}) {
       return deps.createProject(seed);
     }
@@ -22,7 +26,12 @@
       return touchProject(project);
     }
 
+    function canCreateProject(state) {
+      return !state || !Array.isArray(state.projects) || state.projects.length < projectLimit;
+    }
+
     function createAndOpenProject(state, seed = {}) {
+      if (!canCreateProject(state)) return null;
       const project = createProject(seed);
       state.projects.unshift(project);
       state.activeProjectId = project.id;
@@ -53,6 +62,8 @@
       touchProject,
       setProjectField,
       mergeProject,
+      canCreateProject,
+      getProjectLimit: () => projectLimit,
       createAndOpenProject,
       openProject,
       getActiveProject
