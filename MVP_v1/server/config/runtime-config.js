@@ -79,6 +79,7 @@ function getCreditCookieSecret() {
   if (explicit) return explicit;
   const geminiKey = getGeminiKey();
   if (geminiKey) return geminiKey;
+  if (process.env.VERCEL || process.env.VERCEL_ENV || process.env.NODE_ENV === "production") return "";
   return "persoracle-local-credit-dev-secret";
 }
 
