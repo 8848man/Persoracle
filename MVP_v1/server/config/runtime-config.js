@@ -5,7 +5,7 @@ const HOST = "127.0.0.1";
 const DEFAULT_PORT = 4173;
 const DEFAULT_MODEL = "gemini-2.5-flash";
 const MAX_BODY_BYTES = 240 * 1024;
-const DEFAULT_DAILY_CREDIT_FLOOR = 100;
+const DEFAULT_DAILY_CREDIT_FLOOR = 300;
 
 function createRuntimeConfig(root) {
   loadLocalEnv(root);

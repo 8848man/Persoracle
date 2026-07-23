@@ -934,6 +934,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.statusCode, 200, "home page is served");
     assert.strictEqual(home.body.includes('./assets/favicons/favicon-signal-p.svg'), true, "home page exposes the selected SVG favicon");
     assert.strictEqual(home.body.includes('id="openCreditDialog"'), true, "home page exposes the credit status trigger in the header");
+    assert.strictEqual(home.body.includes('id="goWorkspace"'), false, "home page no longer exposes the workspace shortcut button in the header");
     assert.strictEqual(home.body.includes('id="creditDialog"'), true, "home page exposes the credit dialog");
     assert.strictEqual(home.body.includes("./src/shared/constants/app-constants.js"), true, "home page loads the shared constants script");
     assert.strictEqual(home.body.includes("./src/shared/i18n/messages.js"), true, "home page loads the shared i18n script");

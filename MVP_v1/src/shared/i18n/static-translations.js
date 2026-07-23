@@ -14,7 +14,6 @@
       document.documentElement.lang = currentLang();
       document.title = t("app.title");
       setText("#creditButtonLabel", "nav.credits");
-      setText("#goWorkspace", "nav.workspace");
       setText("#languageToggle", "nav.languageToggle");
       setText("#exportData", "nav.export");
       setText("#resetData", "nav.reset");

@@ -387,7 +387,7 @@ function start() {
 
 function cacheElements() {
   [
-    "brandHome", "openCreditDialog", "creditBalance", "goWorkspace", "languageToggle", "motionToggle", "exportData", "resetData", "enterWorkspace", "landingNewProject",
+    "brandHome", "openCreditDialog", "creditBalance", "languageToggle", "motionToggle", "exportData", "resetData", "enterWorkspace", "landingNewProject",
     "landingView", "workspaceView", "projectView", "signalCanvas", "heroSignal", "heroProjects", "heroInsights",
     "newProject", "projectList", "activeProjectName", "workspaceSelected", "workspaceSignal", "backWorkspace",
     "projectShellTitle", "projectSignal", "projectSelected", "projectInsightCount", "briefForm", "projectName",
@@ -410,7 +410,6 @@ function cacheElements() {
 function bindEvents() {
   els.brandHome.addEventListener("click", () => showView("landing"));
   if (els.openCreditDialog) els.openCreditDialog.addEventListener("click", openCreditDialog);
-  els.goWorkspace.addEventListener("click", () => showView("workspace"));
   els.languageToggle.addEventListener("click", toggleLanguage);
   els.enterWorkspace.addEventListener("click", () => showView("workspace"));
   els.backWorkspace.addEventListener("click", () => showView("workspace"));
