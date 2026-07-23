@@ -23,8 +23,9 @@ function createRuntimeConfig(root) {
     },
     creditPolicy: {
       statePath: process.env.PERSORACLE_CREDIT_STATE_PATH || path.resolve(root, ".local", "credit-state.json"),
-      defaultBucketId: process.env.PERSORACLE_DEFAULT_CREDIT_BUCKET_ID || "local-default-user",
+      defaultBucketId: process.env.PERSORACLE_DEFAULT_CREDIT_BUCKET_ID || "",
       bucketHeader: process.env.PERSORACLE_CREDIT_BUCKET_HEADER || "x-persoracle-user-id",
+      cookieName: process.env.PERSORACLE_CREDIT_COOKIE_NAME || "persoracle-credit-state",
       dailyRefillTarget: readNonNegativeInteger("PERSORACLE_DAILY_CREDIT_FLOOR", DEFAULT_DAILY_CREDIT_FLOOR),
       costs: {
         projectSync: readClampedInteger("PERSORACLE_PROJECT_SYNC_REQUEST_CREDIT", 1, 1, 5),
@@ -33,7 +34,8 @@ function createRuntimeConfig(root) {
         personaValidation: readClampedInteger("PERSORACLE_PERSONA_VALIDATION_REQUEST_CREDIT", 5, 1, 5),
         personaInterview: readClampedInteger("PERSORACLE_PERSONA_INTERVIEW_REQUEST_CREDIT", 2, 1, 5),
         interviewSummary: readClampedInteger("PERSORACLE_INTERVIEW_SUMMARY_REQUEST_CREDIT", 2, 1, 5)
-      }
+      },
+      getCookieSecret: getCreditCookieSecret
     },
     getGeminiKey
   };
@@ -70,6 +72,14 @@ function loadLocalEnv(root) {
 function getGeminiKey() {
   const key = process.env.GEMINI_API_KEY || "";
   return key === "replace_with_your_local_gemini_api_key" ? "" : key;
+}
+
+function getCreditCookieSecret() {
+  const explicit = String(process.env.PERSORACLE_CREDIT_COOKIE_SECRET || "").trim();
+  if (explicit) return explicit;
+  const geminiKey = getGeminiKey();
+  if (geminiKey) return geminiKey;
+  return "persoracle-local-credit-dev-secret";
 }
 
 function readClampedInteger(name, fallback, min, max) {

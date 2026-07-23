@@ -51,7 +51,10 @@ const REQUEST_HANDLER_PATH = path.join(MVP_ROOT, "server", "app", "create-reques
 const VERCEL_HANDLER_PATH = path.join(MVP_ROOT, "server", "app", "create-vercel-handler.js");
 const CREDIT_CONTROLLER_PATH = path.join(MVP_ROOT, "server", "controllers", "credit-controller.js");
 const CREDIT_BUCKET_RESOLVER_PATH = path.join(MVP_ROOT, "server", "services", "credit-bucket-resolver.js");
+const CREDIT_COOKIE_STORE_PATH = path.join(MVP_ROOT, "server", "services", "credit-cookie-store.js");
+const CREDIT_SESSION_SERVICE_PATH = path.join(MVP_ROOT, "server", "services", "credit-session-service.js");
 const CREDIT_SERVICE_PATH = path.join(MVP_ROOT, "server", "services", "credit-service.js");
+const COOKIE_UTILS_PATH = path.join(MVP_ROOT, "server", "utils", "cookies.js");
 const VERCEL_API_INDEX_PATH = path.join(MVP_ROOT, "api", "index.js");
 const VERCEL_CONFIG_PATH = path.join(MVP_ROOT, "vercel.json");
 const VERCEL_IGNORE_PATH = path.join(MVP_ROOT, ".vercelignore");
@@ -735,41 +738,35 @@ async function waitForServer(port) {
 
 async function exerciseCreditServiceCharacterization() {
   const { createCreditService } = require(CREDIT_SERVICE_PATH);
-  const statePath = path.join(MVP_ROOT, "tests", `.credit-state-${Date.now()}.json`);
   let nowValue = new Date("2026-07-23T09:00:00+09:00");
   const creditService = createCreditService({
-    storagePath: statePath,
-    defaultBucketId: "local-default-user",
     dailyRefillTarget: 100,
     costs: { projectSync: 5 },
     now: () => nowValue
   });
 
-  try {
-    const firstCharge = creditService.consume("user-alpha", "projectSync");
-    assert.strictEqual(firstCharge.bucketId, "user-alpha", "credit service charges the explicitly resolved bucket");
-    assert.strictEqual(firstCharge.remaining, 95, "credit service deducts the configured weighted request cost");
-    assert.strictEqual(creditService.getSnapshot("user-alpha").remaining, 95, "credit service persists the remaining balance per bucket");
-    assert.strictEqual(creditService.getSnapshot("user-bravo").remaining, 100, "credit service keeps independent balances for other buckets");
+  const alphaContext = creditService.createContext("user-alpha");
+  const firstCharge = creditService.consume(alphaContext, "projectSync");
+  assert.strictEqual(firstCharge.bucketId, "user-alpha", "credit service charges the explicitly resolved bucket");
+  assert.strictEqual(firstCharge.remaining, 95, "credit service deducts the configured weighted request cost");
+  assert.strictEqual(creditService.getSnapshot(alphaContext).remaining, 95, "credit service keeps the mutated bucket balance in the active browser context");
 
-    nowValue = new Date("2026-07-24T09:00:00+09:00");
-    const nextDayCharge = creditService.consume("user-alpha", "projectSync");
-    assert.strictEqual(nextDayCharge.remaining, 95, "daily refill restores the floor before the next day's first charge");
-    assert.strictEqual(nextDayCharge.lastRefillDate, "2026-07-24", "daily refill records the new local refill date");
+  const bravoContext = creditService.createContext("user-bravo");
+  assert.strictEqual(creditService.getSnapshot(bravoContext).remaining, 100, "credit service initializes independent balances for other browser buckets");
 
-    fs.writeFileSync(statePath, JSON.stringify({
-      version: 1,
-      bucketId: "legacy-user",
-      remainingCredits: 61,
-      lastRefillDate: "2026-07-24",
-      updatedAt: "2026-07-24T00:00:00.000Z"
-    }, null, 2));
-    const migratedLegacySnapshot = creditService.getSnapshot("legacy-user");
-    assert.strictEqual(migratedLegacySnapshot.remaining, 61, "credit service migrates the previous single-bucket ledger shape");
-    assert.strictEqual(creditService.getSnapshot("fresh-user").remaining, 100, "credit service still initializes new buckets at the configured refill floor");
-  } finally {
-    fs.rmSync(statePath, { force: true });
-  }
+  nowValue = new Date("2026-07-24T09:00:00+09:00");
+  const nextDayCharge = creditService.consume(alphaContext, "projectSync");
+  assert.strictEqual(nextDayCharge.remaining, 95, "daily refill restores the floor before the next day's first charge");
+  assert.strictEqual(nextDayCharge.lastRefillDate, "2026-07-24", "daily refill records the new local refill date");
+
+  const restoredContext = creditService.createContext("legacy-user", {
+    remainingCredits: 61,
+    lastRefillDate: "2026-07-24",
+    updatedAt: "2026-07-24T00:00:00.000Z"
+  });
+  const restoredSnapshot = creditService.getSnapshot(restoredContext);
+  assert.strictEqual(restoredSnapshot.remaining, 61, "credit service hydrates a previously signed browser bucket state");
+  assert.strictEqual(creditService.createBucketState({ remainingCredits: 7 }).remainingCredits, 7, "credit service normalizes partial bucket state payloads");
 }
 
 function exercisePublicBuildCharacterization() {
@@ -797,7 +794,6 @@ function exercisePublicBuildCharacterization() {
 
 async function exerciseServerCharacterization() {
   const port = 41000 + Math.floor(Math.random() * 10000);
-  const creditStatePath = path.join(MVP_ROOT, "tests", `.server-credit-state-${port}.json`);
   const child = spawn(process.execPath, [SERVER_PATH], {
     cwd: MVP_ROOT,
     env: {
@@ -805,9 +801,8 @@ async function exerciseServerCharacterization() {
       PERSORACLE_LOCAL_PORT: String(port),
       GEMINI_API_KEY: "local-test-key",
       GEMINI_MODEL: "gemini-2.5-flash",
-      PERSORACLE_CREDIT_STATE_PATH: creditStatePath,
-      PERSORACLE_DEFAULT_CREDIT_BUCKET_ID: "local-default-user",
       PERSORACLE_CREDIT_BUCKET_HEADER: "x-persoracle-user-id",
+      PERSORACLE_CREDIT_COOKIE_NAME: "persoracle-credit-state",
       PERSORACLE_DAILY_CREDIT_FLOOR: "2",
       PERSORACLE_PROJECT_SYNC_REQUEST_CREDIT: "5"
     },
@@ -825,10 +820,17 @@ async function exerciseServerCharacterization() {
       headers: {}
     });
     assert.strictEqual(defaultCreditStatus.statusCode, 200, "credit status endpoint returns 200");
-    assert.strictEqual(defaultCreditStatus.body.result.bucketId, "local-default-user", "credit status endpoint exposes the default bucket id");
+    assert.strictEqual(defaultCreditStatus.body.result.bucketId.startsWith("browser-"), true, "credit status endpoint creates a browser bucket when no signed cookie exists");
     assert.strictEqual(defaultCreditStatus.body.result.remaining, 2, "credit status endpoint exposes the current remaining balance");
-    assert.strictEqual(defaultCreditStatus.body.result.source, "default", "credit status endpoint reports when the default bucket is used");
+    assert.strictEqual(defaultCreditStatus.body.result.source, "generated", "credit status endpoint reports when a browser bucket is generated");
     assert.strictEqual(defaultCreditStatus.body.result.headerName, "x-persoracle-user-id", "credit status endpoint exposes the configured bucket header");
+    assert.strictEqual(readCookieHeader(defaultCreditStatus.headers).includes("persoracle-credit-state="), true, "credit status endpoint persists the signed browser credit cookie");
+
+    const cookieCreditStatus = await requestJsonRequest(port, "/api/credits", {
+      headers: { Cookie: readCookieHeader(defaultCreditStatus.headers) }
+    });
+    assert.strictEqual(cookieCreditStatus.body.result.bucketId, defaultCreditStatus.body.result.bucketId, "signed cookie requests keep the same browser bucket id");
+    assert.strictEqual(cookieCreditStatus.body.result.source, "cookie", "signed cookie requests report the cookie-backed identity source");
 
     const headerCreditStatus = await requestJsonRequest(port, "/api/credits", {
       headers: { "x-persoracle-user-id": "user-123" }
@@ -837,6 +839,12 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(headerCreditStatus.body.result.bucketId, "user-123", "credit status endpoint resolves the bucket from the configured header");
     assert.strictEqual(headerCreditStatus.body.result.remaining, 2, "explicit buckets start with their own balance");
     assert.strictEqual(headerCreditStatus.body.result.source, "header", "credit status endpoint reports when a header bucket is used");
+
+    const migratedHeaderCookieStatus = await requestJsonRequest(port, "/api/credits", {
+      headers: { Cookie: readCookieHeader(headerCreditStatus.headers) }
+    });
+    assert.strictEqual(migratedHeaderCookieStatus.body.result.bucketId, "user-123", "header-seeded browser buckets persist through the signed cookie");
+    assert.strictEqual(migratedHeaderCookieStatus.body.result.source, "cookie", "header-seeded browser buckets switch to the cookie-backed source on the next request");
 
     const hostedSameOriginHealth = await requestJsonRequest(port, "/api/health", {
       headers: {
@@ -900,7 +908,11 @@ async function exerciseServerCharacterization() {
 
     const insufficientCreditsRoute = await requestJsonRequest(port, "/api/ai/project-sync", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-persoracle-user-id": "user-123" },
+      headers: {
+        "Content-Type": "application/json",
+        "x-persoracle-user-id": "tampered-user",
+        Cookie: readCookieHeader(headerCreditStatus.headers)
+      },
       body: JSON.stringify({ narrative: "Target: teams\nProblem: scheduling", lang: "en" })
     });
     assert.strictEqual(insufficientCreditsRoute.statusCode, 429, "AI routes block requests when weighted credits are insufficient");
@@ -1130,19 +1142,17 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(appRouterJs.body.includes("createPersoracleAppRouter"), true, "app router script exports the app router factory");
   } finally {
     child.kill();
-    fs.rmSync(creditStatePath, { force: true });
   }
 }
 
 async function exerciseVercelCharacterization() {
   const port = 52000 + Math.floor(Math.random() * 10000);
-  const creditStatePath = path.join(MVP_ROOT, "tests", `.vercel-credit-state-${port}.json`);
   const envKeys = [
     "GEMINI_API_KEY",
     "GEMINI_MODEL",
-    "PERSORACLE_CREDIT_STATE_PATH",
     "PERSORACLE_DEFAULT_CREDIT_BUCKET_ID",
     "PERSORACLE_CREDIT_BUCKET_HEADER",
+    "PERSORACLE_CREDIT_COOKIE_NAME",
     "PERSORACLE_DAILY_CREDIT_FLOOR",
     "PERSORACLE_PROJECT_SYNC_REQUEST_CREDIT"
   ];
@@ -1151,9 +1161,8 @@ async function exerciseVercelCharacterization() {
   Object.assign(process.env, {
     GEMINI_API_KEY: "vercel-test-key",
     GEMINI_MODEL: "gemini-2.5-flash",
-    PERSORACLE_CREDIT_STATE_PATH: creditStatePath,
-    PERSORACLE_DEFAULT_CREDIT_BUCKET_ID: "vercel-default-user",
     PERSORACLE_CREDIT_BUCKET_HEADER: "x-persoracle-user-id",
+    PERSORACLE_CREDIT_COOKIE_NAME: "persoracle-credit-state",
     PERSORACLE_DAILY_CREDIT_FLOOR: "4",
     PERSORACLE_PROJECT_SYNC_REQUEST_CREDIT: "5"
   });
@@ -1195,8 +1204,16 @@ async function exerciseVercelCharacterization() {
         }
       });
       assert.strictEqual(creditStatus.statusCode, 200, "Vercel adapter serves the shared credit status endpoint");
-      assert.strictEqual(creditStatus.body.result.bucketId, "vercel-default-user", "Vercel adapter preserves the default credit bucket");
+      assert.strictEqual(creditStatus.body.result.bucketId.startsWith("browser-"), true, "Vercel adapter creates a browser bucket when no signed cookie exists");
       assert.strictEqual(creditStatus.body.result.remaining, 4, "Vercel adapter preserves the configured credit balance");
+      const cookieBackedStatus = await requestJsonRequest(port, "/api/index?__vercel_api_path=credits", {
+        headers: {
+          Host: "preview.persoracle.app",
+          Cookie: readCookieHeader(creditStatus.headers)
+        }
+      });
+      assert.strictEqual(cookieBackedStatus.body.result.bucketId, creditStatus.body.result.bucketId, "Vercel adapter reuses the signed browser bucket on follow-up requests");
+      assert.strictEqual(cookieBackedStatus.body.result.source, "cookie", "Vercel adapter reports cookie-backed identity after the initial request");
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }
@@ -1224,8 +1241,17 @@ async function exerciseVercelCharacterization() {
       if (previousEnv[key] === undefined) delete process.env[key];
       else process.env[key] = previousEnv[key];
     });
-    fs.rmSync(creditStatePath, { force: true });
   }
+}
+
+function readCookieHeader(headers) {
+  const setCookie = headers && headers["set-cookie"];
+  if (!setCookie) return "";
+  const values = Array.isArray(setCookie) ? setCookie : [setCookie];
+  return values
+    .map((entry) => String(entry || "").split(";")[0].trim())
+    .filter(Boolean)
+    .join("; ");
 }
 
 async function main() {
@@ -1274,7 +1300,10 @@ async function main() {
   syntaxCheck(VERCEL_HANDLER_PATH);
   syntaxCheck(CREDIT_CONTROLLER_PATH);
   syntaxCheck(CREDIT_BUCKET_RESOLVER_PATH);
+  syntaxCheck(CREDIT_COOKIE_STORE_PATH);
+  syntaxCheck(CREDIT_SESSION_SERVICE_PATH);
   syntaxCheck(CREDIT_SERVICE_PATH);
+  syntaxCheck(COOKIE_UTILS_PATH);
   syntaxCheck(VERCEL_API_INDEX_PATH);
   await exerciseAppCharacterization();
   exercisePublicBuildCharacterization();

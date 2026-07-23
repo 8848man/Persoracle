@@ -1,11 +1,4 @@
-const fs = require("fs");
-const path = require("path");
-
-const DEFAULT_BUCKET_ID = "local-default-user";
-
-function createCreditService({ storagePath, statePath, defaultBucketId, dailyRefillTarget, costs, now = () => new Date() }) {
-  const ledgerPath = storagePath || statePath;
-  const fallbackBucketId = normalizeBucketId(defaultBucketId) || DEFAULT_BUCKET_ID;
+function createCreditService({ dailyRefillTarget, costs, now = () => new Date() }) {
   const refillFloor = normalizeNonNegativeInteger(dailyRefillTarget, 100);
 
   function createBucketState(input = {}) {
@@ -16,69 +9,43 @@ function createCreditService({ storagePath, statePath, defaultBucketId, dailyRef
     };
   }
 
-  function createInitialState() {
+  function createContext(bucketId, bucketState) {
+    const normalizedBucketId = normalizeBucketId(bucketId);
+    if (!normalizedBucketId) {
+      const error = new Error("Invalid credit bucket id.");
+      error.statusCode = 400;
+      error.code = "invalid_credit_bucket";
+      error.safeMessage = "Credit bucket id is invalid.";
+      throw error;
+    }
     return {
-      version: 2,
-      buckets: {
-        [fallbackBucketId]: createBucketState()
-      },
-      updatedAt: now().toISOString()
+      bucketId: normalizedBucketId,
+      bucketState: createBucketState(bucketState)
     };
   }
 
-  function normalizeState(input) {
-    if (input && typeof input === "object" && !Array.isArray(input) && input.buckets && typeof input.buckets === "object") {
-      const buckets = Object.entries(input.buckets).reduce((accumulator, [bucketId, bucketState]) => {
-        const normalizedBucketId = normalizeBucketId(bucketId);
-        if (!normalizedBucketId) return accumulator;
-        accumulator[normalizedBucketId] = createBucketState(bucketState);
-        return accumulator;
-      }, {});
-      if (!Object.keys(buckets).length) buckets[fallbackBucketId] = createBucketState();
-      return {
-        version: 2,
-        buckets,
-        updatedAt: typeof input.updatedAt === "string" && input.updatedAt ? input.updatedAt : now().toISOString()
-      };
-    }
-    return {
-      version: 2,
-      buckets: {
-        [normalizeBucketId(input && input.bucketId) || fallbackBucketId]: createBucketState(input)
-      },
-      updatedAt: input && typeof input.updatedAt === "string" && input.updatedAt ? input.updatedAt : now().toISOString()
-    };
+  function getSnapshot(context) {
+    const activeContext = ensureContext(context);
+    applyDailyRefill(activeContext.bucketState);
+    return createSnapshot(activeContext);
   }
 
-  function loadState() {
-    try {
-      if (!fs.existsSync(ledgerPath)) {
-        const initial = createInitialState();
-        persistState(initial);
-        return initial;
-      }
-      const raw = fs.readFileSync(ledgerPath, "utf8");
-      return normalizeState(raw ? JSON.parse(raw) : {});
-    } catch (error) {
-      console.warn(`[credits] Failed to load credit state from ${ledgerPath}: ${error.message}`);
-      const fallback = createInitialState();
-      persistState(fallback);
-      return fallback;
+  function consume(context, actionKey) {
+    const activeContext = ensureContext(context);
+    applyDailyRefill(activeContext.bucketState);
+    const cost = getActionCost(actionKey);
+    if (activeContext.bucketState.remainingCredits < cost) {
+      throw createInsufficientCreditsError(
+        activeContext.bucketId,
+        actionKey,
+        cost,
+        activeContext.bucketState.remainingCredits,
+        activeContext.bucketState.lastRefillDate
+      );
     }
-  }
-
-  function persistState(state) {
-    fs.mkdirSync(path.dirname(ledgerPath), { recursive: true });
-    fs.writeFileSync(ledgerPath, JSON.stringify(state, null, 2));
-    return state;
-  }
-
-  function getBucketState(state, bucketId) {
-    const normalizedBucketId = normalizeBucketId(bucketId) || fallbackBucketId;
-    if (!state.buckets[normalizedBucketId]) {
-      state.buckets[normalizedBucketId] = createBucketState();
-    }
-    return state.buckets[normalizedBucketId];
+    activeContext.bucketState.remainingCredits -= cost;
+    activeContext.bucketState.updatedAt = now().toISOString();
+    return createSnapshot(activeContext, { action: actionKey, cost });
   }
 
   function applyDailyRefill(bucketState) {
@@ -92,51 +59,34 @@ function createCreditService({ storagePath, statePath, defaultBucketId, dailyRef
     return true;
   }
 
-  function getSnapshot(bucketId = fallbackBucketId) {
-    const state = loadState();
-    const normalizedBucketId = normalizeBucketId(bucketId) || fallbackBucketId;
-    const bucketState = getBucketState(state, normalizedBucketId);
-    if (applyDailyRefill(bucketState)) {
-      state.updatedAt = now().toISOString();
-      persistState(state);
+  function ensureContext(context) {
+    if (!context || typeof context !== "object") {
+      const error = new Error("Missing credit context.");
+      error.statusCode = 500;
+      error.code = "invalid_credit_context";
+      error.safeMessage = "Credit context is unavailable.";
+      throw error;
     }
-    return {
-      bucketId: normalizedBucketId,
-      remaining: bucketState.remainingCredits,
-      dailyRefillTarget: refillFloor,
-      lastRefillDate: bucketState.lastRefillDate,
-      costs: { ...costs }
-    };
+    context.bucketId = normalizeBucketId(context.bucketId);
+    if (!context.bucketId) {
+      const error = new Error("Invalid credit bucket id.");
+      error.statusCode = 400;
+      error.code = "invalid_credit_bucket";
+      error.safeMessage = "Credit bucket id is invalid.";
+      throw error;
+    }
+    context.bucketState = createBucketState(context.bucketState);
+    return context;
   }
 
-  function consume(bucketIdOrActionKey, maybeActionKey) {
-    const hasExplicitBucket = typeof maybeActionKey === "string";
-    const bucketId = hasExplicitBucket ? bucketIdOrActionKey : fallbackBucketId;
-    const actionKey = hasExplicitBucket ? maybeActionKey : bucketIdOrActionKey;
-
-    const state = loadState();
-    const normalizedBucketId = normalizeBucketId(bucketId) || fallbackBucketId;
-    const bucketState = getBucketState(state, normalizedBucketId);
-    if (applyDailyRefill(bucketState)) {
-      state.updatedAt = now().toISOString();
-    }
-
-    const cost = getActionCost(actionKey);
-    if (bucketState.remainingCredits < cost) {
-      throw createInsufficientCreditsError(normalizedBucketId, actionKey, cost, bucketState.remainingCredits, bucketState.lastRefillDate);
-    }
-
-    bucketState.remainingCredits -= cost;
-    bucketState.updatedAt = now().toISOString();
-    state.updatedAt = now().toISOString();
-    persistState(state);
+  function createSnapshot(context, extra = {}) {
     return {
-      bucketId: normalizedBucketId,
-      action: actionKey,
-      cost,
-      remaining: bucketState.remainingCredits,
+      bucketId: context.bucketId,
+      remaining: context.bucketState.remainingCredits,
       dailyRefillTarget: refillFloor,
-      lastRefillDate: bucketState.lastRefillDate
+      lastRefillDate: context.bucketState.lastRefillDate,
+      costs: { ...costs },
+      ...extra
     };
   }
 
@@ -161,6 +111,9 @@ function createCreditService({ storagePath, statePath, defaultBucketId, dailyRef
   }
 
   return {
+    normalizeBucketId,
+    createBucketState,
+    createContext,
     getSnapshot,
     consume
   };

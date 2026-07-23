@@ -164,7 +164,7 @@ async function callMeteredJson(actionKey, prompt, maxOutputTokens, responseSchem
   if (typeof aiProvider.hasKey === "function" && !aiProvider.hasKey()) {
     return aiProvider.callJson(prompt, maxOutputTokens, responseSchema);
   }
-  creditService.consume(requestMeta && requestMeta.bucketId, actionKey);
+  creditService.consume(requestMeta && requestMeta.creditContext, actionKey);
   return aiProvider.callJson(prompt, maxOutputTokens, responseSchema);
 }
 

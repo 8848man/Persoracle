@@ -1,9 +1,9 @@
-const DEFAULT_BUCKET_ID = "local-default-user";
+const DEFAULT_BUCKET_ID = "";
 const DEFAULT_BUCKET_HEADER = "x-persoracle-user-id";
 
 function createCreditBucketResolver({ defaultBucketId = DEFAULT_BUCKET_ID, bucketHeader = DEFAULT_BUCKET_HEADER } = {}) {
   const normalizedHeader = normalizeHeaderName(bucketHeader) || DEFAULT_BUCKET_HEADER;
-  const fallbackBucketId = normalizeBucketId(defaultBucketId) || DEFAULT_BUCKET_ID;
+  const fallbackBucketId = normalizeBucketId(defaultBucketId);
 
   function resolveBucket(req) {
     const headerValue = req && req.headers ? readHeader(req.headers, normalizedHeader) : "";

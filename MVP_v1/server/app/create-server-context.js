@@ -7,6 +7,8 @@ const { createGeminiProvider } = require("../providers/gemini-provider");
 const { createApiRouter } = require("../routes/api-routes");
 const { createAiService } = require("../services/ai-service");
 const { createCreditBucketResolver } = require("../services/credit-bucket-resolver");
+const { createCreditCookieStore } = require("../services/credit-cookie-store");
+const { createCreditSessionService } = require("../services/credit-session-service");
 const { createCreditService } = require("../services/credit-service");
 const { createAiValidation } = require("../validation/ai-validation");
 const { createReadJsonBody, endNoContent, logLocalApiError, sendJson } = require("../utils/http");
@@ -21,10 +23,12 @@ function createServerContext(root) {
   });
   const creditBucketResolver = createCreditBucketResolver(config.creditPolicy);
   const creditService = createCreditService(config.creditPolicy);
+  const creditCookieStore = createCreditCookieStore(config.creditPolicy);
+  const creditSessionService = createCreditSessionService({ creditService, creditBucketResolver, creditCookieStore });
   const aiService = createAiService({ aiProvider, creditService });
   const aiValidation = createAiValidation();
-  const aiController = createAiController({ aiService, aiValidation, creditBucketResolver, readJsonBody, sendJson });
-  const creditController = createCreditController({ creditService, creditBucketResolver, sendJson });
+  const aiController = createAiController({ aiService, aiValidation, creditSessionService, readJsonBody, sendJson });
+  const creditController = createCreditController({ creditService, creditSessionService, sendJson });
   const healthController = createHealthController({ config, aiProvider, sendJson });
   const routeApi = createApiRouter({ healthController, creditController, aiController, sendJson });
   const serveStatic = createStaticServer({
