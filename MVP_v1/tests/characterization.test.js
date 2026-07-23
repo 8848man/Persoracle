@@ -45,6 +45,8 @@ const SUMMARY_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "summary", "
 const SUMMARY_WORKFLOW_PATH = path.join(MVP_ROOT, "src", "features", "summary", "services", "summary-workflow.js");
 const APP_ROUTER_PATH = path.join(MVP_ROOT, "src", "app", "router.js");
 const SERVER_PATH = path.join(MVP_ROOT, "server.js");
+const SERVER_CONTEXT_PATH = path.join(MVP_ROOT, "server", "app", "create-server-context.js");
+const REQUEST_HANDLER_PATH = path.join(MVP_ROOT, "server", "app", "create-request-handler.js");
 const CREDIT_CONTROLLER_PATH = path.join(MVP_ROOT, "server", "controllers", "credit-controller.js");
 const CREDIT_BUCKET_RESOLVER_PATH = path.join(MVP_ROOT, "server", "services", "credit-bucket-resolver.js");
 const CREDIT_SERVICE_PATH = path.join(MVP_ROOT, "server", "services", "credit-service.js");
@@ -672,7 +674,7 @@ function requestJsonRequest(port, pathname, options) {
       });
       response.on("end", () => {
         try {
-          resolve({ statusCode: response.statusCode, body: JSON.parse(body) });
+          resolve({ statusCode: response.statusCode, body: JSON.parse(body), headers: response.headers });
         } catch (error) {
           reject(error);
         }
@@ -802,6 +804,24 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(headerCreditStatus.body.result.bucketId, "user-123", "credit status endpoint resolves the bucket from the configured header");
     assert.strictEqual(headerCreditStatus.body.result.remaining, 2, "explicit buckets start with their own balance");
     assert.strictEqual(headerCreditStatus.body.result.source, "header", "credit status endpoint reports when a header bucket is used");
+
+    const hostedSameOriginHealth = await requestJsonRequest(port, "/api/health", {
+      headers: {
+        Origin: "https://persoracle.example.com",
+        Host: "persoracle.example.com"
+      }
+    });
+    assert.strictEqual(hostedSameOriginHealth.statusCode, 200, "same-host deployed origins are accepted");
+    assert.strictEqual(hostedSameOriginHealth.headers["access-control-allow-origin"], "https://persoracle.example.com", "same-host deployed origins receive the CORS allow-origin header");
+
+    const foreignOriginHealth = await requestJsonRequest(port, "/api/health", {
+      headers: {
+        Origin: "https://foreign.example.com",
+        Host: "persoracle.example.com"
+      }
+    });
+    assert.strictEqual(foreignOriginHealth.statusCode, 403, "different hosted origins remain blocked by default");
+    assert.strictEqual(foreignOriginHealth.body.error.code, "origin_not_allowed", "cross-origin denial keeps the stable error code");
 
     const legacyProjectSyncRoute = await requestJsonRequest(port, "/api/ai/project-sync", {
       method: "POST",
@@ -1121,6 +1141,8 @@ async function main() {
   syntaxCheck(SUMMARY_WORKFLOW_PATH);
   syntaxCheck(APP_ROUTER_PATH);
   syntaxCheck(SERVER_PATH);
+  syntaxCheck(SERVER_CONTEXT_PATH);
+  syntaxCheck(REQUEST_HANDLER_PATH);
   syntaxCheck(CREDIT_CONTROLLER_PATH);
   syntaxCheck(CREDIT_BUCKET_RESOLVER_PATH);
   syntaxCheck(CREDIT_SERVICE_PATH);

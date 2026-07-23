@@ -16,6 +16,11 @@ function createRuntimeConfig(root) {
     model: process.env.GEMINI_MODEL || DEFAULT_MODEL,
     maxBodyBytes: MAX_BODY_BYTES,
     designSystemRoot: path.resolve(root, "..", "design-system-samples"),
+    corsPolicy: {
+      allowSameHost: true,
+      allowedOrigins: readCsvList("PERSORACLE_ALLOWED_ORIGINS"),
+      allowedOriginHosts: readCsvList("PERSORACLE_ALLOWED_ORIGIN_HOSTS")
+    },
     creditPolicy: {
       statePath: process.env.PERSORACLE_CREDIT_STATE_PATH || path.resolve(root, ".local", "credit-state.json"),
       defaultBucketId: process.env.PERSORACLE_DEFAULT_CREDIT_BUCKET_ID || "local-default-user",
@@ -77,6 +82,13 @@ function readNonNegativeInteger(name, fallback) {
   const value = Number(process.env[name]);
   if (!Number.isFinite(value)) return fallback;
   return Math.max(0, Math.round(value));
+}
+
+function readCsvList(name) {
+  return String(process.env[name] || "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
 }
 
 module.exports = {
