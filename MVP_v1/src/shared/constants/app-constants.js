@@ -1,6 +1,6 @@
 (function registerPersoracleSharedConstants(globalObject) {
 const STORAGE_KEY = "persoracle.signalLab.mvp.v1";
-const ASSET_BASE = "../design-system-samples/persona-presets/avatars/";
+const ASSET_BASE = "./assets/persona-presets/avatars/";
 const MAX_LOCAL_PROJECTS = 3;
 const CREDIT_BUCKET_STORAGE_KEY = `${STORAGE_KEY}.creditBucketId`;
 const CREDIT_REQUEST_COOLDOWN_STORAGE_KEY = `${STORAGE_KEY}.creditRequestCooldownAt`;

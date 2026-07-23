@@ -44,6 +44,7 @@ const SUMMARY_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "summ
 const SUMMARY_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "summary", "services", "summary-service.js");
 const SUMMARY_WORKFLOW_PATH = path.join(MVP_ROOT, "src", "features", "summary", "services", "summary-workflow.js");
 const APP_ROUTER_PATH = path.join(MVP_ROOT, "src", "app", "router.js");
+const PUBLIC_BUILD_SCRIPT_PATH = path.join(MVP_ROOT, "scripts", "build-public.js");
 const SERVER_PATH = path.join(MVP_ROOT, "server.js");
 const SERVER_CONTEXT_PATH = path.join(MVP_ROOT, "server", "app", "create-server-context.js");
 const REQUEST_HANDLER_PATH = path.join(MVP_ROOT, "server", "app", "create-request-handler.js");
@@ -762,6 +763,29 @@ async function exerciseCreditServiceCharacterization() {
   }
 }
 
+function exercisePublicBuildCharacterization() {
+  const publicRoot = path.join(MVP_ROOT, "public");
+  execFileSync(process.execPath, [PUBLIC_BUILD_SCRIPT_PATH], {
+    cwd: MVP_ROOT,
+    stdio: "pipe"
+  });
+
+  const builtIndexPath = path.join(publicRoot, "index.html");
+  const builtRuntimePath = path.join(publicRoot, "src", "app", "runtime.js");
+  const builtFaviconPath = path.join(publicRoot, "assets", "favicons", "favicon-signal-p.svg");
+  const builtAvatarPath = path.join(publicRoot, "assets", "persona-presets", "avatars", "pp-001-startup-cto.png");
+
+  assert.strictEqual(fs.existsSync(builtIndexPath), true, "public build emits index.html");
+  assert.strictEqual(fs.existsSync(builtRuntimePath), true, "public build emits runtime assets");
+  assert.strictEqual(fs.existsSync(builtFaviconPath), true, "public build emits the selected favicon asset");
+  assert.strictEqual(fs.existsSync(builtAvatarPath), true, "public build emits persona avatar assets inside the deployable root");
+  assert.strictEqual(
+    fs.readFileSync(builtIndexPath, "utf8").includes("./assets/favicons/favicon-signal-p.svg"),
+    true,
+    "public build preserves the selected favicon reference"
+  );
+}
+
 async function exerciseServerCharacterization() {
   const port = 41000 + Math.floor(Math.random() * 10000);
   const creditStatePath = path.join(MVP_ROOT, "tests", `.server-credit-state-${port}.json`);
@@ -1140,6 +1164,7 @@ async function main() {
   syntaxCheck(SUMMARY_SERVICE_PATH);
   syntaxCheck(SUMMARY_WORKFLOW_PATH);
   syntaxCheck(APP_ROUTER_PATH);
+  syntaxCheck(PUBLIC_BUILD_SCRIPT_PATH);
   syntaxCheck(SERVER_PATH);
   syntaxCheck(SERVER_CONTEXT_PATH);
   syntaxCheck(REQUEST_HANDLER_PATH);
@@ -1147,6 +1172,7 @@ async function main() {
   syntaxCheck(CREDIT_BUCKET_RESOLVER_PATH);
   syntaxCheck(CREDIT_SERVICE_PATH);
   await exerciseAppCharacterization();
+  exercisePublicBuildCharacterization();
   await exerciseCreditServiceCharacterization();
   await exerciseServerCharacterization();
   console.log("MVP v1 characterization checks passed.");

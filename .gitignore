@@ -7,3 +7,4 @@
 !**/.env.example
 !**/.env.local.example
 MVP_v1/.local/
+MVP_v1/public/
