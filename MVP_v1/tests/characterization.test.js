@@ -48,9 +48,17 @@ const PUBLIC_BUILD_SCRIPT_PATH = path.join(MVP_ROOT, "scripts", "build-public.js
 const SERVER_PATH = path.join(MVP_ROOT, "server.js");
 const SERVER_CONTEXT_PATH = path.join(MVP_ROOT, "server", "app", "create-server-context.js");
 const REQUEST_HANDLER_PATH = path.join(MVP_ROOT, "server", "app", "create-request-handler.js");
+const VERCEL_HANDLER_PATH = path.join(MVP_ROOT, "server", "app", "create-vercel-handler.js");
 const CREDIT_CONTROLLER_PATH = path.join(MVP_ROOT, "server", "controllers", "credit-controller.js");
 const CREDIT_BUCKET_RESOLVER_PATH = path.join(MVP_ROOT, "server", "services", "credit-bucket-resolver.js");
 const CREDIT_SERVICE_PATH = path.join(MVP_ROOT, "server", "services", "credit-service.js");
+const VERCEL_SHARED_API_PATH = path.join(MVP_ROOT, "api", "_shared.js");
+const VERCEL_HEALTH_API_PATH = path.join(MVP_ROOT, "api", "health.js");
+const VERCEL_CREDITS_API_PATH = path.join(MVP_ROOT, "api", "credits.js");
+const VERCEL_AI_PROJECT_SYNC_API_PATH = path.join(MVP_ROOT, "api", "ai", "project-sync.js");
+const VERCEL_PROJECT_SYNC_API_PATH = path.join(MVP_ROOT, "api", "projects", "sync.js");
+const VERCEL_CONFIG_PATH = path.join(MVP_ROOT, "vercel.json");
+const VERCEL_IGNORE_PATH = path.join(MVP_ROOT, ".vercelignore");
 
 class ClassList {
   constructor() {
@@ -104,6 +112,11 @@ class FakeNode {
 
 function syntaxCheck(filePath) {
   execFileSync(process.execPath, ["--check", filePath], { stdio: "pipe" });
+}
+
+function loadFreshModule(modulePath) {
+  delete require.cache[require.resolve(modulePath)];
+  return require(modulePath);
 }
 
 async function exerciseAppCharacterization() {
@@ -1125,6 +1138,92 @@ async function exerciseServerCharacterization() {
   }
 }
 
+async function exerciseVercelCharacterization() {
+  const port = 52000 + Math.floor(Math.random() * 10000);
+  const creditStatePath = path.join(MVP_ROOT, "tests", `.vercel-credit-state-${port}.json`);
+  const envKeys = [
+    "GEMINI_API_KEY",
+    "GEMINI_MODEL",
+    "PERSORACLE_CREDIT_STATE_PATH",
+    "PERSORACLE_DEFAULT_CREDIT_BUCKET_ID",
+    "PERSORACLE_CREDIT_BUCKET_HEADER",
+    "PERSORACLE_DAILY_CREDIT_FLOOR",
+    "PERSORACLE_PROJECT_SYNC_REQUEST_CREDIT"
+  ];
+  const previousEnv = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
+
+  Object.assign(process.env, {
+    GEMINI_API_KEY: "vercel-test-key",
+    GEMINI_MODEL: "gemini-2.5-flash",
+    PERSORACLE_CREDIT_STATE_PATH: creditStatePath,
+    PERSORACLE_DEFAULT_CREDIT_BUCKET_ID: "vercel-default-user",
+    PERSORACLE_CREDIT_BUCKET_HEADER: "x-persoracle-user-id",
+    PERSORACLE_DAILY_CREDIT_FLOOR: "4",
+    PERSORACLE_PROJECT_SYNC_REQUEST_CREDIT: "5"
+  });
+
+  try {
+    const sharedHandler = loadFreshModule(VERCEL_SHARED_API_PATH);
+    const healthHandler = loadFreshModule(VERCEL_HEALTH_API_PATH);
+    const creditsHandler = loadFreshModule(VERCEL_CREDITS_API_PATH);
+    const legacyProjectSyncHandler = loadFreshModule(VERCEL_AI_PROJECT_SYNC_API_PATH);
+    const resourceProjectSyncHandler = loadFreshModule(VERCEL_PROJECT_SYNC_API_PATH);
+
+    assert.strictEqual(typeof sharedHandler, "function", "shared Vercel adapter exports a request handler");
+    assert.strictEqual(healthHandler, sharedHandler, "health Vercel entry reuses the shared request handler");
+    assert.strictEqual(creditsHandler, sharedHandler, "credits Vercel entry reuses the shared request handler");
+    assert.strictEqual(legacyProjectSyncHandler, sharedHandler, "legacy AI Vercel entry reuses the shared request handler");
+    assert.strictEqual(resourceProjectSyncHandler, sharedHandler, "resource Vercel entry reuses the shared request handler");
+
+    const server = http.createServer(healthHandler);
+    await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(port, "127.0.0.1", resolve);
+    });
+
+    try {
+      const hostedSameOriginHealth = await requestJsonRequest(port, "/api/health", {
+        headers: {
+          Origin: "https://preview.persoracle.app",
+          Host: "preview.persoracle.app"
+        }
+      });
+      assert.strictEqual(hostedSameOriginHealth.statusCode, 200, "Vercel adapter accepts same-host preview origins");
+      assert.strictEqual(
+        hostedSameOriginHealth.headers["access-control-allow-origin"],
+        "https://preview.persoracle.app",
+        "Vercel adapter preserves same-host CORS headers"
+      );
+
+      const creditStatus = await requestJsonRequest(port, "/api/credits", {
+        headers: {
+          Host: "preview.persoracle.app"
+        }
+      });
+      assert.strictEqual(creditStatus.statusCode, 200, "Vercel adapter serves the shared credit status endpoint");
+      assert.strictEqual(creditStatus.body.result.bucketId, "vercel-default-user", "Vercel adapter preserves the default credit bucket");
+      assert.strictEqual(creditStatus.body.result.remaining, 4, "Vercel adapter preserves the configured credit balance");
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+
+    const vercelConfig = JSON.parse(fs.readFileSync(VERCEL_CONFIG_PATH, "utf8"));
+    assert.strictEqual(vercelConfig.buildCommand, "npm run build:public", "Vercel config preserves the public build command");
+    assert.strictEqual(vercelConfig.outputDirectory, "public", "Vercel config serves the generated public directory");
+    assert.strictEqual(vercelConfig.functions["api/**/*.js"].maxDuration, 60, "Vercel config preserves the API function timeout");
+
+    const vercelIgnore = fs.readFileSync(VERCEL_IGNORE_PATH, "utf8");
+    assert.strictEqual(vercelIgnore.includes("tests/"), true, "Vercel ignore excludes local test artifacts");
+    assert.strictEqual(vercelIgnore.includes("server.js"), true, "Vercel ignore excludes the local-only bootstrap entry");
+  } finally {
+    envKeys.forEach((key) => {
+      if (previousEnv[key] === undefined) delete process.env[key];
+      else process.env[key] = previousEnv[key];
+    });
+    fs.rmSync(creditStatePath, { force: true });
+  }
+}
+
 async function main() {
   syntaxCheck(APP_PATH);
   syntaxCheck(RUNTIME_PATH);
@@ -1168,13 +1267,20 @@ async function main() {
   syntaxCheck(SERVER_PATH);
   syntaxCheck(SERVER_CONTEXT_PATH);
   syntaxCheck(REQUEST_HANDLER_PATH);
+  syntaxCheck(VERCEL_HANDLER_PATH);
   syntaxCheck(CREDIT_CONTROLLER_PATH);
   syntaxCheck(CREDIT_BUCKET_RESOLVER_PATH);
   syntaxCheck(CREDIT_SERVICE_PATH);
+  syntaxCheck(VERCEL_SHARED_API_PATH);
+  syntaxCheck(VERCEL_HEALTH_API_PATH);
+  syntaxCheck(VERCEL_CREDITS_API_PATH);
+  syntaxCheck(VERCEL_AI_PROJECT_SYNC_API_PATH);
+  syntaxCheck(VERCEL_PROJECT_SYNC_API_PATH);
   await exerciseAppCharacterization();
   exercisePublicBuildCharacterization();
   await exerciseCreditServiceCharacterization();
   await exerciseServerCharacterization();
+  await exerciseVercelCharacterization();
   console.log("MVP v1 characterization checks passed.");
 }
 
