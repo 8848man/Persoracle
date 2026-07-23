@@ -1701,6 +1701,17 @@ body.motion-off *::after {
     display: grid;
   }
 
+  .project-card {
+    min-height: 0;
+    padding-right: 16px;
+  }
+
+  .project-card-delete {
+    position: static;
+    width: 100%;
+    margin-top: 8px;
+  }
+
   .toolbar,
   .top-actions,
   .hero-actions,
