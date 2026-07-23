@@ -6,7 +6,7 @@
     let activeCreditBucketHeader = normalizeHeaderName(deps.creditBucketHeader) || DEFAULT_BUCKET_HEADER;
 
     function canUseLocalAiServer() {
-      return deps.location.protocol.startsWith("http") && ["127.0.0.1", "localhost"].includes(deps.location.hostname);
+      return ["http:", "https:"].includes(String(deps.location.protocol || "")) && Boolean(String(deps.location.hostname || "").trim());
     }
 
     function getStorage() {

@@ -348,18 +348,28 @@ ${runtimeCode}
         })
       };
     },
-    location: { protocol: "http:", hostname: "127.0.0.1" },
+    location: { protocol: "https:", hostname: "persoracle-mvp-v1.vercel.app" },
     storage: localStorage,
     crypto: { randomUUID: () => "abc123def456" },
     bucketStorageKey: "test.credit.bucket",
     setTimeout,
     clearTimeout
   });
+  assert.strictEqual(verifyingClient.canUseLocalAiServer(), true, "API client keeps hosted same-origin API access enabled");
   assert.strictEqual(verifyingClient.getCreditBucketId(), "browser-abc123def456", "API client creates a stable browser bucket id");
   assert.strictEqual(verifyingClient.getCreditBucketId(), "browser-abc123def456", "API client reuses the stored browser bucket id");
   const creditSnapshot = await verifyingClient.getCreditStatus();
   assert.strictEqual(capturedCreditHeaders["x-persoracle-user-id"], "browser-abc123def456", "credit status requests carry the resolved bucket header");
   assert.strictEqual(creditSnapshot.remaining, 88, "credit status requests preserve the response payload");
+  const fileClient = window.createPersoracleApiClient({
+    fetch: async () => ({ ok: true, json: async () => ({ result: { remaining: 1 } }) }),
+    location: { protocol: "file:", hostname: "" },
+    storage: localStorage,
+    crypto: { randomUUID: () => "unused" },
+    setTimeout,
+    clearTimeout
+  });
+  assert.strictEqual(fileClient.canUseLocalAiServer(), false, "API client keeps browser-file execution disconnected from server APIs");
   state.projects = [blank];
   state.activeProjectId = blank.id;
   assert.strictEqual(countFilledBriefFields(blank), 2, "filled brief fields are counted consistently");
