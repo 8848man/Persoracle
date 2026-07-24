@@ -46,13 +46,14 @@
 
     function normalizeState(input) {
       const currentLanguage = deps.getActiveLanguage();
-      const projects = Array.isArray(input.projects) && input.projects.length ? input.projects.map(normalizeProject) : [createProject()];
+      const hasProjects = Array.isArray(input.projects);
+      const projects = hasProjects ? input.projects.map(normalizeProject) : [createProject()];
       const preferences = { motion: true, lang: currentLanguage, ...(input.preferences || {}) };
       if (!deps.supportedLangs.includes(preferences.lang)) preferences.lang = currentLanguage;
       deps.setActiveLanguage(preferences.lang);
       return {
         version: 2,
-        activeProjectId: input.activeProjectId || projects[0].id,
+        activeProjectId: input.activeProjectId || (projects[0] ? projects[0].id : ""),
         projects,
         preferences,
         ui: {
@@ -101,13 +102,10 @@
     }
 
     function getActiveProject(state) {
-      let project = state.projects.find((item) => item.id === state.activeProjectId);
-      if (!project) {
-        project = state.projects[0] || createProject();
-        if (!state.projects.length) state.projects.push(project);
-        state.activeProjectId = project.id;
-      }
-      return project;
+      if (!state || !Array.isArray(state.projects) || !state.projects.length) return null;
+      const project = state.projects.find((item) => item.id === state.activeProjectId) || state.projects[0];
+      if (project && state.activeProjectId !== project.id) state.activeProjectId = project.id;
+      return project || null;
     }
 
     return {

@@ -13,7 +13,7 @@
     function applyStaticTranslations() {
       document.documentElement.lang = currentLang();
       document.title = t("app.title");
-      setText("#goWorkspace", "nav.workspace");
+      setText("#creditButtonLabel", "nav.credits");
       setText("#languageToggle", "nav.languageToggle");
       setText("#exportData", "nav.export");
       setText("#resetData", "nav.reset");
@@ -82,6 +82,31 @@
       setText('#interviewStep [data-go-step="results"]', "result.back");
       setText("#libraryDialog .eyebrow", "library.eyebrow");
       setText("#libraryDialog h2", "library.title");
+      setText("#creditDialogEyebrow", "credit.eyebrow");
+      setText("#creditDialogTitle", "credit.title");
+      setText("#creditRemainingLabel", "credit.remaining");
+      setText("#creditRefillLabel", "credit.refill");
+      setText("#creditBucketLabel", "credit.bucket");
+      setText("#creditLiveTitle", "credit.liveTitle");
+      setText("#creditPolicyRefillLabel", "credit.policyRefill");
+      setText("#creditPolicyWeightLabel", "credit.policyWeight");
+      setText("#creditPolicyIdentityLabel", "credit.policyIdentity");
+      setText("#creditCostEyebrow", "credit.costEyebrow");
+      setText("#creditCostTitle", "credit.costTitle");
+      setText("#creditRequestEmailLabel", "credit.contact");
+      setText("#creditRequestReasonLabel", "credit.reason");
+      setText("#creditRequestNoteTitle", "credit.requestNoteTitle");
+      setText("#creditRequestNoteCopy", "credit.requestNoteCopy");
+      setText("#closeCreditDialog", "credit.close");
+      setText("#submitCreditRequest", "credit.request");
+      setText("#deleteProjectEyebrow", "project.deleteEyebrow");
+      setText("#deleteProjectTitle", "project.deleteTitle");
+      setText("#deleteProjectPrompt", "project.deletePrompt");
+      setText("#deleteProjectWarning", "project.deleteWarning");
+      setText("#deleteProjectNameLabel", "project.deleteNameLabel");
+      setText("#deleteProjectInputLabel", "project.deleteTypeNameBase");
+      setText("#cancelDeleteProject", "project.deleteCancel");
+      setText("#confirmDeleteProject", "project.deleteConfirm");
       setText("#customDialog .eyebrow", "custom.eyebrow");
       setText("#customDialog h2", "custom.title");
       setText("#customDialog .brief-grid label:nth-child(1) span", "custom.name");
@@ -106,6 +131,9 @@
       setAttr("#projectPricing", "placeholder", "example.pricing");
       setAttr("#projectAlternative", "placeholder", "example.alternative");
       setAttr("#projectNarrative", "placeholder", "define.narrativePlaceholder");
+      setAttr("#creditRequestEmail", "placeholder", "credit.emailPlaceholder");
+      setAttr("#creditRequestReason", "placeholder", "credit.reasonPlaceholder");
+      setAttr("#deleteProjectInput", "placeholder", "project.deleteInputPlaceholder");
       setAttr("#memoInput", "placeholder", "memo.placeholder");
       setAttr("#interviewInput", "placeholder", "interview.placeholder");
     }

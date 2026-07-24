@@ -1,6 +1,10 @@
 ﻿const {
   STORAGE_KEY,
   ASSET_BASE,
+  MAX_LOCAL_PROJECTS,
+  CREDIT_BUCKET_STORAGE_KEY,
+  CREDIT_REQUEST_COOLDOWN_STORAGE_KEY,
+  CREDIT_REQUEST_COOLDOWN_MS,
   PRESET_PERSONAS,
   PERSONA_INSTANCE_NAME_POOLS,
   SUPPORTED_LANGS,
@@ -73,18 +77,31 @@ const appRouter = window.createPersoracleAppRouter({
 const apiClient = window.createPersoracleApiClient({
   fetch: window.fetch.bind(window),
   location: window.location,
+  storage: localStorage,
+  crypto: window.crypto,
+  bucketStorageKey: CREDIT_BUCKET_STORAGE_KEY,
   setTimeout: window.setTimeout.bind(window),
-  clearTimeout: window.clearTimeout.bind(window)
+  clearTimeout: window.clearTimeout.bind(window),
+  onRequestError: handleAiRequestError,
+  onCreditActivity: () => {
+    refreshCreditStatus({ force: true });
+  }
+});
+const creditRequestService = window.createPersoracleCreditRequestService({
+  storage: localStorage,
+  cooldownStorageKey: CREDIT_REQUEST_COOLDOWN_STORAGE_KEY,
+  cooldownMs: CREDIT_REQUEST_COOLDOWN_MS
 });
 const overlayUi = window.createPersoracleOverlayUi({
   window,
   document,
   escapeHTML,
   getToastElement: () => els.toast,
-  getDialogs: () => [els.personaDialog, els.libraryDialog, els.customDialog, els.interviewDialog]
+  getDialogs: () => [els.personaDialog, els.creditDialog, els.deleteProjectDialog, els.libraryDialog, els.customDialog, els.interviewDialog]
 });
 const projectStore = window.createPersoracleProjectStore({
-  createProject: store.createProject
+  createProject: store.createProject,
+  projectLimit: MAX_LOCAL_PROJECTS
 });
 const projectCardComponent = window.createPersoracleProjectCardComponent({
   t,
@@ -97,6 +114,7 @@ const projectCardComponent = window.createPersoracleProjectCardComponent({
 });
 const projectWorkspacePage = window.createPersoracleProjectWorkspacePage({
   t,
+  escapeHTML,
   renderProjectCard,
   getProjectSignal
 });
@@ -348,6 +366,9 @@ let personaLibraryReady = false;
 let state = store.loadState();
 let currentInterview = null;
 let summaryGenerationActive = false;
+let creditStatus = null;
+let creditStatusRequest = null;
+let pendingProjectDeletionId = "";
 let signalAnimation = {
   enabled: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   frame: null,
@@ -362,11 +383,13 @@ function start() {
     hydratePersonaLibrary,
     setupCanvas
   });
+  renderCreditStatus();
+  refreshCreditStatus();
 }
 
 function cacheElements() {
   [
-    "brandHome", "goWorkspace", "languageToggle", "motionToggle", "exportData", "resetData", "enterWorkspace", "landingNewProject",
+    "brandHome", "openCreditDialog", "creditBalance", "languageToggle", "motionToggle", "exportData", "resetData", "enterWorkspace", "landingNewProject",
     "landingView", "workspaceView", "projectView", "signalCanvas", "heroSignal", "heroProjects", "heroInsights",
     "newProject", "projectList", "activeProjectName", "workspaceSelected", "workspaceSignal", "backWorkspace",
     "projectShellTitle", "projectSignal", "projectSelected", "projectInsightCount", "briefForm", "projectName",
@@ -375,7 +398,9 @@ function cacheElements() {
     "syncNarrative", "syncStatus", "fillExampleBrief", "summaryCard", "goPersonaStep", "recommendPersonas", "browsePersonaLibrary", "openCustomPersona", "selectionStrip",
     "recommendedPersonaGrid", "goValidationStep", "runValidation", "progressStage", "progressValue", "progressBar",
     "resultGrid", "goInterviewStep", "metricStack", "insightList", "clearInsights", "memoInput", "saveMemo", "memoList",
-    "toast", "personaDialog", "personaDialogContent", "libraryDialog", "librarySearch", "libraryGrid", "customDialog",
+    "toast", "personaDialog", "personaDialogContent", "creditDialog", "creditRemainingValue", "creditRefillValue", "creditBucketValue", "creditLiveStatus",
+    "creditPolicyRefillCopy", "creditPolicyWeightCopy", "creditPolicyIdentityCopy", "creditCostList", "creditRequestEmail", "creditRequestReason",
+    "submitCreditRequest", "deleteProjectDialog", "deleteProjectNameValue", "deleteProjectInputLabel", "deleteProjectInput", "confirmDeleteProject", "libraryDialog", "librarySearch", "libraryGrid", "customDialog",
     "customPersonaForm", "customName", "customAge", "customGender", "customOccupation", "customGoal", "customPain",
     "saveCustomPersona", "interviewDialog", "interviewHeader", "messageList", "interviewInput", "sendInterview",
     "closeInterview"
@@ -386,7 +411,7 @@ function cacheElements() {
 
 function bindEvents() {
   els.brandHome.addEventListener("click", () => showView("landing"));
-  els.goWorkspace.addEventListener("click", () => showView("workspace"));
+  if (els.openCreditDialog) els.openCreditDialog.addEventListener("click", openCreditDialog);
   els.languageToggle.addEventListener("click", toggleLanguage);
   els.enterWorkspace.addEventListener("click", () => showView("workspace"));
   els.backWorkspace.addEventListener("click", () => showView("workspace"));
@@ -448,6 +473,11 @@ function bindEvents() {
   });
 
   els.projectList.addEventListener("click", (event) => {
+    const deleteButton = event.target.closest("[data-delete-project]");
+    if (deleteButton) {
+      openDeleteProjectDialog(deleteButton.dataset.deleteProject);
+      return;
+    }
     const card = event.target.closest("[data-open-project]");
     if (!card) return;
     projectStore.openProject(state, card.dataset.openProject);
@@ -520,7 +550,11 @@ function bindEvents() {
       sendInterviewMessage();
     }
   });
+  if (els.deleteProjectInput) els.deleteProjectInput.addEventListener("input", updateDeleteProjectDialogState);
+  if (els.confirmDeleteProject) els.confirmDeleteProject.addEventListener("click", confirmDeleteProject);
+  if (els.deleteProjectDialog) els.deleteProjectDialog.addEventListener("close", resetDeleteProjectDialogState);
   els.closeInterview.addEventListener("click", closeInterviewWithSummary);
+  if (els.submitCreditRequest) els.submitCreditRequest.addEventListener("click", submitCreditRequest);
 }
 
 function handlePersonaGridClick(event) {
@@ -580,14 +614,279 @@ function createProject(seed = {}) {
 }
 
 function createAndOpenProject() {
-  projectStore.createAndOpenProject(state);
+  const project = projectStore.createAndOpenProject(state);
+  if (!project) {
+    showToast(t("toast.projectLimitReached", { count: projectStore.getProjectLimit() }));
+    return null;
+  }
   saveState();
   render();
   showToast(t("toast.projectCreated"));
+  return project;
+}
+
+function getStoredActiveProject() {
+  return projectStore.getActiveProject(state);
+}
+
+function createEmptyProjectView() {
+  return {
+    id: "",
+    name: "",
+    audience: "",
+    problem: "",
+    solution: "",
+    pricing: "",
+    alternative: "",
+    inputMode: "structured",
+    narrative: "",
+    syncState: { fieldCount: 0, missing: [], updatedAt: null },
+    summary: null,
+    selectedPersonaIds: [],
+    recommendedPersonaIds: [],
+    recommendationRefreshCount: 0,
+    personaInstances: {},
+    personaPatches: {},
+    personaPatchMeta: {},
+    customPersonas: [],
+    validationRuns: [],
+    insights: [],
+    interviewSummaries: [],
+    memos: [],
+    createdAt: "",
+    updatedAt: ""
+  };
 }
 
 function getActiveProject() {
-  return projectStore.getActiveProject(state);
+  return getStoredActiveProject() || createEmptyProjectView();
+}
+
+function findProjectById(projectId) {
+  if (!projectId) return null;
+  return state.projects.find((project) => project.id === projectId) || null;
+}
+
+function getProjectDisplayName(project) {
+  return project && project.name ? project.name : t("project.untitled");
+}
+
+function renderDeleteProjectDialog(project) {
+  const projectName = project && project.id ? getProjectDisplayName(project) : t("project.untitled");
+  if (els.deleteProjectNameValue) els.deleteProjectNameValue.textContent = projectName;
+  if (els.deleteProjectInputLabel) {
+    els.deleteProjectInputLabel.textContent = project && project.id
+      ? t("project.deleteTypeName", { name: projectName })
+      : t("project.deleteTypeNameBase");
+  }
+  updateDeleteProjectDialogState();
+}
+
+function openDeleteProjectDialog(projectId) {
+  const project = findProjectById(projectId);
+  if (!project || !els.deleteProjectDialog) return;
+  pendingProjectDeletionId = project.id;
+  if (els.deleteProjectInput) els.deleteProjectInput.value = "";
+  renderDeleteProjectDialog(project);
+  showDialog(els.deleteProjectDialog);
+  if (els.deleteProjectInput) els.deleteProjectInput.focus();
+}
+
+function updateDeleteProjectDialogState() {
+  if (!els.confirmDeleteProject) return;
+  const project = findProjectById(pendingProjectDeletionId);
+  const expectedName = project ? getProjectDisplayName(project) : "";
+  const typedName = els.deleteProjectInput ? els.deleteProjectInput.value.trim() : "";
+  els.confirmDeleteProject.disabled = !project || !expectedName || typedName !== expectedName;
+}
+
+function resetDeleteProjectDialogState() {
+  pendingProjectDeletionId = "";
+  if (els.deleteProjectInput) els.deleteProjectInput.value = "";
+  if (els.deleteProjectNameValue) els.deleteProjectNameValue.textContent = t("project.untitled");
+  if (els.deleteProjectInputLabel) els.deleteProjectInputLabel.textContent = t("project.deleteTypeNameBase");
+  if (els.confirmDeleteProject) els.confirmDeleteProject.disabled = true;
+}
+
+function confirmDeleteProject() {
+  const project = findProjectById(pendingProjectDeletionId);
+  if (!project) return;
+  const projectName = getProjectDisplayName(project);
+  const typedName = els.deleteProjectInput ? els.deleteProjectInput.value.trim() : "";
+  if (typedName !== projectName) {
+    updateDeleteProjectDialogState();
+    return;
+  }
+  const deletedProject = projectStore.deleteProject(state, project.id);
+  if (!deletedProject) return;
+  saveState();
+  if (els.deleteProjectDialog && els.deleteProjectDialog.open) els.deleteProjectDialog.close("confirm");
+  render();
+  showToast(t("toast.projectDeleted", { name: projectName }));
+}
+
+function handleAiRequestError(error) {
+  if (!error || error.code !== "insufficient_credits") return;
+  const remaining = error.credits && Number.isFinite(Number(error.credits.remaining))
+    ? Number(error.credits.remaining)
+    : 0;
+  const refill = error.credits && Number.isFinite(Number(error.credits.dailyRefillTarget))
+    ? Number(error.credits.dailyRefillTarget)
+    : 100;
+  showToast(t("toast.creditLimitReached", { remaining, refill }));
+}
+
+function getCreditStatusView() {
+  return creditStatus || {
+    bucketId: apiClient.getCreditBucketId(),
+    remaining: null,
+    dailyRefillTarget: null,
+    costs: null,
+    headerName: ""
+  };
+}
+
+function getCreditCostEntries(costs) {
+  const orderedKeys = [
+    "projectSync",
+    "projectSummary",
+    "personaRecommendation",
+    "personaValidation",
+    "personaInterview",
+    "interviewSummary"
+  ];
+  return orderedKeys
+    .filter((key) => costs && Number.isFinite(Number(costs[key])))
+    .map((key) => [key, Number(costs[key])]);
+}
+
+function renderCreditCostList(costs) {
+  if (!els.creditCostList) return;
+  const entries = getCreditCostEntries(costs);
+  if (!entries.length) {
+    els.creditCostList.innerHTML = `
+      <div class="storage-note">
+        <strong>${escapeHTML(t("credit.liveTitle"))}</strong>
+        <span>${escapeHTML(t("credit.liveUnavailable"))}</span>
+      </div>
+    `;
+    return;
+  }
+  els.creditCostList.innerHTML = entries.map(([key, value]) => `
+    <div class="credit-cost-item">
+      <span>${escapeHTML(t(`credit.action.${key}`))}</span>
+      <strong>${escapeHTML(String(value))}</strong>
+    </div>
+  `).join("");
+}
+
+function renderCreditRequestButton() {
+  if (!els.submitCreditRequest) return;
+  const requestState = creditRequestService.getRequestState();
+  if (requestState.coolingDown) {
+    els.submitCreditRequest.disabled = true;
+    els.submitCreditRequest.setAttribute("aria-busy", "false");
+    els.submitCreditRequest.textContent = t("credit.requestCooldown");
+    return;
+  }
+  els.submitCreditRequest.disabled = false;
+  els.submitCreditRequest.setAttribute("aria-busy", "false");
+  els.submitCreditRequest.textContent = t("credit.request");
+}
+
+function renderCreditStatus() {
+  const status = getCreditStatusView();
+  const remaining = Number.isFinite(Number(status.remaining)) ? Number(status.remaining) : null;
+  const dailyRefillTarget = Number.isFinite(Number(status.dailyRefillTarget)) ? Number(status.dailyRefillTarget) : null;
+  if (els.creditBalance) els.creditBalance.textContent = remaining == null ? "--" : String(remaining);
+  if (els.creditRemainingValue) els.creditRemainingValue.textContent = remaining == null ? "--" : String(remaining);
+  if (els.creditRefillValue) els.creditRefillValue.textContent = dailyRefillTarget == null ? "--" : String(dailyRefillTarget);
+  if (els.creditBucketValue) els.creditBucketValue.textContent = status.bucketId || apiClient.getCreditBucketId();
+  if (els.creditLiveStatus) {
+    els.creditLiveStatus.textContent = status.headerName
+      ? t("credit.liveConnected", { header: status.headerName })
+      : t("credit.liveUnavailable");
+  }
+  if (els.creditPolicyRefillCopy) {
+    els.creditPolicyRefillCopy.textContent = dailyRefillTarget == null
+      ? t("credit.policyRefillPending")
+      : t("credit.policyRefillCopy", { refill: dailyRefillTarget });
+  }
+  if (els.creditPolicyWeightCopy) {
+    const entries = getCreditCostEntries(status.costs);
+    if (!entries.length) {
+      els.creditPolicyWeightCopy.textContent = t("credit.policyWeightCopy");
+    } else {
+      const values = entries.map(([, value]) => value);
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      els.creditPolicyWeightCopy.textContent = min === max
+        ? t("credit.policyWeightExact", { cost: min })
+        : t("credit.policyWeightRange", { min, max });
+    }
+  }
+  if (els.creditPolicyIdentityCopy) els.creditPolicyIdentityCopy.textContent = t("credit.policyIdentityCopy");
+  renderCreditCostList(status.costs);
+  renderCreditRequestButton();
+}
+
+async function refreshCreditStatus(options = {}) {
+  if (creditStatusRequest && !options.force) return creditStatusRequest;
+  creditStatusRequest = (async () => {
+    const nextStatus = await apiClient.getCreditStatus();
+    if (nextStatus) creditStatus = nextStatus;
+    renderCreditStatus();
+    return creditStatus;
+  })();
+  try {
+    return await creditStatusRequest;
+  } finally {
+    creditStatusRequest = null;
+  }
+}
+
+async function openCreditDialog() {
+  renderCreditStatus();
+  showDialog(els.creditDialog);
+  if (els.creditRequestEmail && !els.creditRequestEmail.value.trim()) els.creditRequestEmail.focus();
+  else if (els.creditRequestReason) els.creditRequestReason.focus();
+  await refreshCreditStatus({ force: true });
+}
+
+async function submitCreditRequest() {
+  if (!els.submitCreditRequest) return;
+  setButtonBusy(els.submitCreditRequest, true);
+  showDialogToast(t("credit.requestSubmitting"), true);
+  try {
+    const status = getCreditStatusView();
+    await creditRequestService.submitRequest({
+      bucketId: apiClient.getCreditBucketId(),
+      contactEmail: els.creditRequestEmail ? els.creditRequestEmail.value : "",
+      note: els.creditRequestReason ? els.creditRequestReason.value : "",
+      remainingCredits: status.remaining,
+      dailyRefillTarget: status.dailyRefillTarget,
+      language: currentLang()
+    });
+    if (els.creditRequestReason) els.creditRequestReason.value = "";
+    hideDialogToast(true);
+    renderCreditStatus();
+    showToast(t("toast.creditRequestSent"));
+  } catch (error) {
+    hideDialogToast(true);
+    renderCreditStatus();
+    if (error && error.code === "credit_request_cooldown") {
+      showDialogToast(t("toast.creditRequestCooldown"));
+      return;
+    }
+    if (error && error.code === "invalid_credit_request_email") {
+      showDialogToast(t("toast.creditRequestEmail"));
+      return;
+    }
+    showDialogToast(t("toast.creditRequestFailed"));
+  } finally {
+    setButtonBusy(els.submitCreditRequest, false);
+    renderCreditRequestButton();
+  }
 }
 
 function getLibrary(project = null) {
@@ -688,11 +987,16 @@ function pickBySeed(items, seed) {
 }
 
 function render() {
-  const project = getActiveProject();
+  const storedProject = getStoredActiveProject();
+  const project = storedProject || createEmptyProjectView();
   setBriefForm(project);
-  ensureRecommendations(project, false);
-  if (ensurePersonaInstances(project, [...project.recommendedPersonaIds, ...project.selectedPersonaIds])) saveState();
+  if (storedProject) {
+    ensureRecommendations(project, false);
+    if (ensurePersonaInstances(project, [...project.recommendedPersonaIds, ...project.selectedPersonaIds])) saveState();
+  }
   applyStaticTranslations();
+  if (pendingProjectDeletionId) renderDeleteProjectDialog(findProjectById(pendingProjectDeletionId));
+  renderCreditStatus();
   renderViews();
   renderInputMode();
   renderWorkspace();
@@ -769,7 +1073,7 @@ function getMissingBriefFields(project) {
 }
 
 function renderWorkspace() {
-  const activeProject = getActiveProject();
+  const activeProject = getStoredActiveProject() || createEmptyProjectView();
   const rendered = projectWorkspacePage.renderWorkspacePage(state.projects, state.activeProjectId, activeProject);
   els.projectList.innerHTML = rendered.projectListHtml;
   els.activeProjectName.textContent = rendered.activeProjectName;
@@ -782,7 +1086,7 @@ function renderProjectCard(project, activeProjectId) {
 }
 
 function renderProjectChrome() {
-  const project = getActiveProject();
+  const project = getStoredActiveProject() || createEmptyProjectView();
   const rendered = projectWorkspacePage.renderProjectChrome(project);
   els.projectShellTitle.textContent = rendered.title;
   els.projectSignal.textContent = rendered.signal;
@@ -846,9 +1150,9 @@ function renderInsightsAndMemos() {
 }
 
 function renderGlobalMetrics() {
-  const project = getActiveProject();
+  const project = getStoredActiveProject();
   const totalInsights = state.projects.reduce((sum, item) => sum + item.insights.length, 0);
-  els.heroSignal.textContent = String(getProjectSignal(project));
+  els.heroSignal.textContent = String(project ? getProjectSignal(project) : 0);
   els.heroProjects.textContent = String(state.projects.length);
   els.heroInsights.textContent = String(totalInsights);
 }
