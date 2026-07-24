@@ -1,6 +1,7 @@
-function createApiRouter({ healthController, aiController, sendJson }) {
+function createApiRouter({ healthController, creditController, aiController, sendJson }) {
   const routes = [
     { method: "GET", pathname: "/api/health", handler: healthController.show },
+    { method: "GET", pathname: "/api/credits", handler: creditController.show },
 
     // Legacy AI compatibility routes
     { method: "POST", pathname: "/api/ai/project-sync", handler: aiController.projectSync },

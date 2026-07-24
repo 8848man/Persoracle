@@ -1,0 +1,10 @@
+{
+  "name": "persoracle-mvp-v1",
+  "version": "0.4.1",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "build:public": "node scripts/build-public.js",
+    "test:characterization": "node tests/characterization.test.js"
+  }
+}

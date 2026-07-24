@@ -12,6 +12,7 @@ const SHARED_CONSTANTS_PATH = path.join(MVP_ROOT, "src", "shared", "constants", 
 const SHARED_I18N_PATH = path.join(MVP_ROOT, "src", "shared", "i18n", "messages.js");
 const STATIC_TRANSLATIONS_PATH = path.join(MVP_ROOT, "src", "shared", "i18n", "static-translations.js");
 const RUNTIME_UTILS_PATH = path.join(MVP_ROOT, "src", "shared", "utils", "runtime-utils.js");
+const CREDIT_REQUEST_SERVICE_PATH = path.join(MVP_ROOT, "src", "shared", "services", "credit-request-service.js");
 const API_CLIENT_PATH = path.join(MVP_ROOT, "src", "shared", "services", "api-client.js");
 const SHARED_STATE_PATH = path.join(MVP_ROOT, "src", "shared", "state", "app-store.js");
 const UI_STATE_PATH = path.join(MVP_ROOT, "src", "shared", "state", "ui-store.js");
@@ -43,7 +44,21 @@ const SUMMARY_CARD_COMPONENT_PATH = path.join(MVP_ROOT, "src", "features", "summ
 const SUMMARY_SERVICE_PATH = path.join(MVP_ROOT, "src", "features", "summary", "services", "summary-service.js");
 const SUMMARY_WORKFLOW_PATH = path.join(MVP_ROOT, "src", "features", "summary", "services", "summary-workflow.js");
 const APP_ROUTER_PATH = path.join(MVP_ROOT, "src", "app", "router.js");
+const PUBLIC_BUILD_SCRIPT_PATH = path.join(MVP_ROOT, "scripts", "build-public.js");
+const PACKAGE_JSON_PATH = path.join(MVP_ROOT, "package.json");
 const SERVER_PATH = path.join(MVP_ROOT, "server.js");
+const SERVER_CONTEXT_PATH = path.join(MVP_ROOT, "server", "app", "create-server-context.js");
+const REQUEST_HANDLER_PATH = path.join(MVP_ROOT, "server", "app", "create-request-handler.js");
+const VERCEL_HANDLER_PATH = path.join(MVP_ROOT, "server", "app", "create-vercel-handler.js");
+const CREDIT_CONTROLLER_PATH = path.join(MVP_ROOT, "server", "controllers", "credit-controller.js");
+const CREDIT_BUCKET_RESOLVER_PATH = path.join(MVP_ROOT, "server", "services", "credit-bucket-resolver.js");
+const CREDIT_COOKIE_STORE_PATH = path.join(MVP_ROOT, "server", "services", "credit-cookie-store.js");
+const CREDIT_SESSION_SERVICE_PATH = path.join(MVP_ROOT, "server", "services", "credit-session-service.js");
+const CREDIT_SERVICE_PATH = path.join(MVP_ROOT, "server", "services", "credit-service.js");
+const COOKIE_UTILS_PATH = path.join(MVP_ROOT, "server", "utils", "cookies.js");
+const VERCEL_API_INDEX_PATH = path.join(MVP_ROOT, "api", "index.js");
+const VERCEL_CONFIG_PATH = path.join(MVP_ROOT, "vercel.json");
+const VERCEL_IGNORE_PATH = path.join(MVP_ROOT, ".vercelignore");
 
 class ClassList {
   constructor() {
@@ -99,12 +114,18 @@ function syntaxCheck(filePath) {
   execFileSync(process.execPath, ["--check", filePath], { stdio: "pipe" });
 }
 
+function loadFreshModule(modulePath) {
+  delete require.cache[require.resolve(modulePath)];
+  return require(modulePath);
+}
+
 async function exerciseAppCharacterization() {
   const runtimeCode = fs.readFileSync(RUNTIME_PATH, "utf8");
   const sharedConstantsCode = fs.readFileSync(SHARED_CONSTANTS_PATH, "utf8");
   const sharedI18nCode = fs.readFileSync(SHARED_I18N_PATH, "utf8");
   const staticTranslationsCode = fs.readFileSync(STATIC_TRANSLATIONS_PATH, "utf8");
   const runtimeUtilsCode = fs.readFileSync(RUNTIME_UTILS_PATH, "utf8");
+  const creditRequestServiceCode = fs.readFileSync(CREDIT_REQUEST_SERVICE_PATH, "utf8");
   const apiClientCode = fs.readFileSync(API_CLIENT_PATH, "utf8");
   const sharedStateCode = fs.readFileSync(SHARED_STATE_PATH, "utf8");
   const uiStateCode = fs.readFileSync(UI_STATE_PATH, "utf8");
@@ -157,6 +178,7 @@ async function exerciseAppCharacterization() {
       matchMedia: () => ({ matches: false }),
       setTimeout,
       clearTimeout,
+      crypto: { randomUUID: () => "test-credit-bucket-id" },
       location: {
         protocol: "http:",
         hostname: "127.0.0.1",
@@ -181,6 +203,7 @@ ${sharedConstantsCode}
 ${sharedI18nCode}
 ${staticTranslationsCode}
 ${runtimeUtilsCode}
+${creditRequestServiceCode}
 ${apiClientCode}
 ${sharedStateCode}
 ${uiStateCode}
@@ -280,9 +303,13 @@ ${runtimeCode}
   const projectCardHtml = renderProjectCard(workspaceProject, workspaceProject.id);
   assert.strictEqual(projectCardHtml.includes("project-card"), true, "project card rendering keeps the project card class");
   assert.strictEqual(projectCardHtml.includes('data-open-project="'), true, "project card rendering keeps the open-project action");
+  assert.strictEqual(projectCardHtml.includes('data-delete-project="'), true, "project card rendering exposes the delete-project action");
   const workspaceView = projectWorkspacePage.renderWorkspacePage([workspaceProject], workspaceProject.id, workspaceProject);
   assert.strictEqual(workspaceView.projectListHtml.includes("project-card"), true, "workspace page rendering keeps project cards");
   assert.strictEqual(workspaceView.activeProjectName, "Signal Lab", "workspace page rendering preserves the active project title");
+  const emptyWorkspaceView = projectWorkspacePage.renderWorkspacePage([], "", createProject());
+  assert.strictEqual(emptyWorkspaceView.projectListHtml.includes("empty-project-state"), true, "workspace page rendering exposes the empty workspace state");
+  assert.strictEqual(emptyWorkspaceView.workspaceSignal, "0", "workspace empty state resets the workspace signal metric");
   const projectChrome = projectWorkspacePage.renderProjectChrome(workspaceProject);
   assert.strictEqual(projectChrome.title, "Signal Lab", "project chrome rendering preserves the project title");
   assert.strictEqual(projectChrome.selected, "2", "project chrome rendering preserves selected persona counts");
@@ -293,6 +320,78 @@ ${runtimeCode}
   assert.strictEqual(els.projectList.innerHTML.includes("project-card"), true, "workspace DOM rendering still mounts project cards");
   assert.strictEqual(els.activeProjectName.textContent, "Signal Lab", "workspace DOM rendering still exposes the active project title");
   assert.strictEqual(els.projectSelected.textContent, "2", "project chrome DOM rendering still exposes selected persona counts");
+  const limitedState = {
+    activeProjectId: "",
+    projects: [createProject({ name: "One" }), createProject({ name: "Two" }), createProject({ name: "Three" })],
+    ui: { view: "workspace", step: "define" }
+  };
+  assert.strictEqual(projectStore.getProjectLimit(), 3, "project creation limit stays capped at three local projects");
+  assert.strictEqual(projectStore.canCreateProject(limitedState), false, "project creation is blocked once the local cap is reached");
+  assert.strictEqual(projectStore.createAndOpenProject(limitedState), null, "project store blocks creating a fourth local project");
+  assert.strictEqual(limitedState.projects.length, 3, "project creation limit does not mutate the stored project list");
+  const deletableState = {
+    activeProjectId: limitedState.projects[1].id,
+    projects: limitedState.projects.map((project) => ({ ...project })),
+    ui: { view: "project", step: "results" }
+  };
+  const deletedInactiveProject = projectStore.deleteProject(deletableState, deletableState.projects[0].id);
+  assert.strictEqual(Boolean(deletedInactiveProject), true, "project deletion returns the removed project");
+  assert.strictEqual(deletableState.projects.length, 2, "project deletion removes the project from the local workspace list");
+  assert.strictEqual(deletableState.activeProjectId, limitedState.projects[1].id, "project deletion preserves the active project when removing a different card");
+  assert.strictEqual(deletableState.ui.view, "workspace", "project deletion returns the user to the workspace view");
+  const singleProjectState = {
+    activeProjectId: workspaceProject.id,
+    projects: [{ ...workspaceProject }],
+    ui: { view: "project", step: "define" }
+  };
+  projectStore.deleteProject(singleProjectState, workspaceProject.id);
+  assert.strictEqual(singleProjectState.projects.length, 0, "project deletion can remove the final local project");
+  assert.strictEqual(singleProjectState.activeProjectId, "", "project deletion clears the active project id when the final project is removed");
+  handleAiRequestError({ code: "insufficient_credits", credits: { remaining: 0, dailyRefillTarget: 100 } });
+  assert.strictEqual(
+    els.toast.textContent,
+    t("toast.creditLimitReached", { remaining: 0, refill: 100 }),
+    "credit exhaustion surfaces through the localized toast contract"
+  );
+  let capturedCreditHeaders = null;
+  const verifyingClient = window.createPersoracleApiClient({
+    fetch: async (_path, options = {}) => {
+      capturedCreditHeaders = options.headers;
+      return {
+        ok: true,
+        json: async () => ({
+          result: {
+            bucketId: "browser-abc123def456",
+            remaining: 88,
+            dailyRefillTarget: 100,
+            headerName: "x-persoracle-user-id",
+            costs: { projectSync: 1 }
+          }
+        })
+      };
+    },
+    location: { protocol: "https:", hostname: "persoracle-mvp-v1.vercel.app" },
+    storage: localStorage,
+    crypto: { randomUUID: () => "abc123def456" },
+    bucketStorageKey: "test.credit.bucket",
+    setTimeout,
+    clearTimeout
+  });
+  assert.strictEqual(verifyingClient.canUseLocalAiServer(), true, "API client keeps hosted same-origin API access enabled");
+  assert.strictEqual(verifyingClient.getCreditBucketId(), "browser-abc123def456", "API client creates a stable browser bucket id");
+  assert.strictEqual(verifyingClient.getCreditBucketId(), "browser-abc123def456", "API client reuses the stored browser bucket id");
+  const creditSnapshot = await verifyingClient.getCreditStatus();
+  assert.strictEqual(capturedCreditHeaders["x-persoracle-user-id"], "browser-abc123def456", "credit status requests carry the resolved bucket header");
+  assert.strictEqual(creditSnapshot.remaining, 88, "credit status requests preserve the response payload");
+  const fileClient = window.createPersoracleApiClient({
+    fetch: async () => ({ ok: true, json: async () => ({ result: { remaining: 1 } }) }),
+    location: { protocol: "file:", hostname: "" },
+    storage: localStorage,
+    crypto: { randomUUID: () => "unused" },
+    setTimeout,
+    clearTimeout
+  });
+  assert.strictEqual(fileClient.canUseLocalAiServer(), false, "API client keeps browser-file execution disconnected from server APIs");
   state.projects = [blank];
   state.activeProjectId = blank.id;
   assert.strictEqual(countFilledBriefFields(blank), 2, "filled brief fields are counted consistently");
@@ -621,7 +720,7 @@ function requestJsonRequest(port, pathname, options) {
       });
       response.on("end", () => {
         try {
-          resolve({ statusCode: response.statusCode, body: JSON.parse(body) });
+          resolve({ statusCode: response.statusCode, body: JSON.parse(body), headers: response.headers });
         } catch (error) {
           reject(error);
         }
@@ -647,7 +746,7 @@ function requestText(port, pathname) {
         body += chunk;
       });
       response.on("end", () => {
-        resolve({ statusCode: response.statusCode, body });
+        resolve({ statusCode: response.statusCode, body, headers: response.headers });
       });
     });
     request.on("error", reject);
@@ -670,6 +769,70 @@ async function waitForServer(port) {
   throw lastError || new Error("server did not start");
 }
 
+async function exerciseCreditServiceCharacterization() {
+  const { createCreditService } = require(CREDIT_SERVICE_PATH);
+  let nowValue = new Date("2026-07-23T09:00:00+09:00");
+  const creditService = createCreditService({
+    dailyRefillTarget: 100,
+    costs: { projectSync: 5 },
+    now: () => nowValue
+  });
+
+  const alphaContext = creditService.createContext("user-alpha");
+  const firstCharge = creditService.consume(alphaContext, "projectSync");
+  assert.strictEqual(firstCharge.bucketId, "user-alpha", "credit service charges the explicitly resolved bucket");
+  assert.strictEqual(firstCharge.remaining, 95, "credit service deducts the configured weighted request cost");
+  assert.strictEqual(creditService.getSnapshot(alphaContext).remaining, 95, "credit service keeps the mutated bucket balance in the active browser context");
+
+  const bravoContext = creditService.createContext("user-bravo");
+  assert.strictEqual(creditService.getSnapshot(bravoContext).remaining, 100, "credit service initializes independent balances for other browser buckets");
+
+  nowValue = new Date("2026-07-24T09:00:00+09:00");
+  const nextDayCharge = creditService.consume(alphaContext, "projectSync");
+  assert.strictEqual(nextDayCharge.remaining, 95, "daily refill restores the floor before the next day's first charge");
+  assert.strictEqual(nextDayCharge.lastRefillDate, "2026-07-24", "daily refill records the new local refill date");
+
+  const restoredContext = creditService.createContext("legacy-user", {
+    remainingCredits: 61,
+    lastRefillDate: "2026-07-24",
+    updatedAt: "2026-07-24T00:00:00.000Z"
+  });
+  const restoredSnapshot = creditService.getSnapshot(restoredContext);
+  assert.strictEqual(restoredSnapshot.remaining, 61, "credit service hydrates a previously signed browser bucket state");
+  assert.strictEqual(creditService.createBucketState({ remainingCredits: 7 }).remainingCredits, 7, "credit service normalizes partial bucket state payloads");
+}
+
+function exercisePublicBuildCharacterization() {
+  const publicRoot = path.join(MVP_ROOT, "public");
+  const packageJson = JSON.parse(fs.readFileSync(PACKAGE_JSON_PATH, "utf8"));
+  execFileSync(process.execPath, [PUBLIC_BUILD_SCRIPT_PATH], {
+    cwd: MVP_ROOT,
+    stdio: "pipe"
+  });
+
+  const builtIndexPath = path.join(publicRoot, "index.html");
+  const builtRuntimePath = path.join(publicRoot, "src", "app", "runtime.js");
+  const builtFaviconPath = path.join(publicRoot, "assets", "favicons", "favicon-signal-p.svg");
+  const builtAvatarPath = path.join(publicRoot, "assets", "persona-presets", "avatars", "pp-001-startup-cto.png");
+  const builtVersionManifestPath = path.join(publicRoot, "version.json");
+
+  assert.strictEqual(fs.existsSync(builtIndexPath), true, "public build emits index.html");
+  assert.strictEqual(fs.existsSync(builtRuntimePath), true, "public build emits runtime assets");
+  assert.strictEqual(fs.existsSync(builtFaviconPath), true, "public build emits the selected favicon asset");
+  assert.strictEqual(fs.existsSync(builtAvatarPath), true, "public build emits persona avatar assets inside the deployable root");
+  assert.strictEqual(fs.existsSync(builtVersionManifestPath), true, "public build emits the deployment version manifest");
+  assert.strictEqual(
+    fs.readFileSync(builtIndexPath, "utf8").includes("./assets/favicons/favicon-signal-p.svg"),
+    true,
+    "public build preserves the selected favicon reference"
+  );
+  assert.strictEqual(
+    JSON.parse(fs.readFileSync(builtVersionManifestPath, "utf8")).version,
+    packageJson.version,
+    "public build version manifest preserves the package release version"
+  );
+}
+
 async function exerciseServerCharacterization() {
   const port = 41000 + Math.floor(Math.random() * 10000);
   const child = spawn(process.execPath, [SERVER_PATH], {
@@ -677,8 +840,12 @@ async function exerciseServerCharacterization() {
     env: {
       ...process.env,
       PERSORACLE_LOCAL_PORT: String(port),
-      GEMINI_API_KEY: "",
-      GEMINI_MODEL: "gemini-2.5-flash"
+      GEMINI_API_KEY: "local-test-key",
+      GEMINI_MODEL: "gemini-2.5-flash",
+      PERSORACLE_CREDIT_BUCKET_HEADER: "x-persoracle-user-id",
+      PERSORACLE_CREDIT_COOKIE_NAME: "persoracle-credit-state",
+      PERSORACLE_DAILY_CREDIT_FLOOR: "2",
+      PERSORACLE_PROJECT_SYNC_REQUEST_CREDIT: "5"
     },
     stdio: ["ignore", "pipe", "pipe"]
   });
@@ -689,6 +856,54 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(health.body.ok, true, "health endpoint reports ok");
     assert.strictEqual(health.body.model, "gemini-2.5-flash", "health endpoint preserves default Gemini model");
     assert.strictEqual(typeof health.body.hasKey, "boolean", "health endpoint reports Gemini key availability as a boolean");
+
+    const defaultCreditStatus = await requestJsonRequest(port, "/api/credits", {
+      headers: {}
+    });
+    assert.strictEqual(defaultCreditStatus.statusCode, 200, "credit status endpoint returns 200");
+    assert.strictEqual(defaultCreditStatus.body.result.bucketId.startsWith("browser-"), true, "credit status endpoint creates a browser bucket when no signed cookie exists");
+    assert.strictEqual(defaultCreditStatus.body.result.remaining, 2, "credit status endpoint exposes the current remaining balance");
+    assert.strictEqual(defaultCreditStatus.body.result.source, "generated", "credit status endpoint reports when a browser bucket is generated");
+    assert.strictEqual(defaultCreditStatus.body.result.headerName, "x-persoracle-user-id", "credit status endpoint exposes the configured bucket header");
+    assert.strictEqual(readCookieHeader(defaultCreditStatus.headers).includes("persoracle-credit-state="), true, "credit status endpoint persists the signed browser credit cookie");
+
+    const cookieCreditStatus = await requestJsonRequest(port, "/api/credits", {
+      headers: { Cookie: readCookieHeader(defaultCreditStatus.headers) }
+    });
+    assert.strictEqual(cookieCreditStatus.body.result.bucketId, defaultCreditStatus.body.result.bucketId, "signed cookie requests keep the same browser bucket id");
+    assert.strictEqual(cookieCreditStatus.body.result.source, "cookie", "signed cookie requests report the cookie-backed identity source");
+
+    const headerCreditStatus = await requestJsonRequest(port, "/api/credits", {
+      headers: { "x-persoracle-user-id": "user-123" }
+    });
+    assert.strictEqual(headerCreditStatus.statusCode, 200, "credit status endpoint accepts an explicit bucket header");
+    assert.strictEqual(headerCreditStatus.body.result.bucketId, "user-123", "credit status endpoint resolves the bucket from the configured header");
+    assert.strictEqual(headerCreditStatus.body.result.remaining, 2, "explicit buckets start with their own balance");
+    assert.strictEqual(headerCreditStatus.body.result.source, "header", "credit status endpoint reports when a header bucket is used");
+
+    const migratedHeaderCookieStatus = await requestJsonRequest(port, "/api/credits", {
+      headers: { Cookie: readCookieHeader(headerCreditStatus.headers) }
+    });
+    assert.strictEqual(migratedHeaderCookieStatus.body.result.bucketId, "user-123", "header-seeded browser buckets persist through the signed cookie");
+    assert.strictEqual(migratedHeaderCookieStatus.body.result.source, "cookie", "header-seeded browser buckets switch to the cookie-backed source on the next request");
+
+    const hostedSameOriginHealth = await requestJsonRequest(port, "/api/health", {
+      headers: {
+        Origin: "https://persoracle.example.com",
+        Host: "persoracle.example.com"
+      }
+    });
+    assert.strictEqual(hostedSameOriginHealth.statusCode, 200, "same-host deployed origins are accepted");
+    assert.strictEqual(hostedSameOriginHealth.headers["access-control-allow-origin"], "https://persoracle.example.com", "same-host deployed origins receive the CORS allow-origin header");
+
+    const foreignOriginHealth = await requestJsonRequest(port, "/api/health", {
+      headers: {
+        Origin: "https://foreign.example.com",
+        Host: "persoracle.example.com"
+      }
+    });
+    assert.strictEqual(foreignOriginHealth.statusCode, 403, "different hosted origins remain blocked by default");
+    assert.strictEqual(foreignOriginHealth.body.error.code, "origin_not_allowed", "cross-origin denial keeps the stable error code");
 
     const legacyProjectSyncRoute = await requestJsonRequest(port, "/api/ai/project-sync", {
       method: "POST",
@@ -732,12 +947,33 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(restfulInterviewSummaryRoute.statusCode, 400, "REST interview summary alias preserves invalid JSON status");
     assert.deepStrictEqual(restfulInterviewSummaryRoute.body, legacyInterviewSummaryRoute.body, "REST interview summary alias preserves the legacy error payload");
 
+    const insufficientCreditsRoute = await requestJsonRequest(port, "/api/ai/project-sync", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-persoracle-user-id": "tampered-user",
+        Cookie: readCookieHeader(headerCreditStatus.headers)
+      },
+      body: JSON.stringify({ narrative: "Target: teams\nProblem: scheduling", lang: "en" })
+    });
+    assert.strictEqual(insufficientCreditsRoute.statusCode, 429, "AI routes block requests when weighted credits are insufficient");
+    assert.strictEqual(insufficientCreditsRoute.body.error.code, "insufficient_credits", "credit exhaustion preserves a stable error code");
+    assert.strictEqual(insufficientCreditsRoute.body.error.credits.bucketId, "user-123", "credit exhaustion stays scoped to the resolved request bucket");
+    assert.strictEqual(insufficientCreditsRoute.body.error.credits.required, 5, "credit exhaustion reports the required weighted request cost");
+    assert.strictEqual(insufficientCreditsRoute.body.error.credits.remaining, 2, "credit exhaustion reports the remaining daily balance");
+
     const home = await requestText(port, "/");
     assert.strictEqual(home.statusCode, 200, "home page is served");
+    assert.strictEqual(home.body.includes('./assets/favicons/favicon-signal-p.svg'), true, "home page exposes the selected SVG favicon");
+    assert.strictEqual(home.body.includes('id="openCreditDialog"'), true, "home page exposes the credit status trigger in the header");
+    assert.strictEqual(home.body.includes('id="goWorkspace"'), false, "home page no longer exposes the workspace shortcut button in the header");
+    assert.strictEqual(home.body.includes('id="creditDialog"'), true, "home page exposes the credit dialog");
+    assert.strictEqual(home.body.includes('id="deleteProjectDialog"'), true, "home page exposes the guarded delete project dialog");
     assert.strictEqual(home.body.includes("./src/shared/constants/app-constants.js"), true, "home page loads the shared constants script");
     assert.strictEqual(home.body.includes("./src/shared/i18n/messages.js"), true, "home page loads the shared i18n script");
     assert.strictEqual(home.body.includes("./src/shared/i18n/static-translations.js"), true, "home page loads the static translations script");
     assert.strictEqual(home.body.includes("./src/shared/utils/runtime-utils.js"), true, "home page loads the shared runtime utils script");
+    assert.strictEqual(home.body.includes("./src/shared/services/credit-request-service.js"), true, "home page loads the credit request service script");
     assert.strictEqual(home.body.includes("./src/shared/services/api-client.js"), true, "home page loads the shared API client script");
     assert.strictEqual(home.body.includes("./src/shared/state/app-store.js"), true, "home page loads the shared state script");
     assert.strictEqual(home.body.includes("./src/shared/state/ui-store.js"), true, "home page loads the UI state script");
@@ -781,6 +1017,7 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleRuntimeUtils"), true, "app runtime reads the shared runtime utils boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleStaticTranslations"), true, "app runtime reads the static translations boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleAvatarRenderer"), true, "app runtime reads the shared avatar boundary");
+    assert.strictEqual(runtimeJs.body.includes("window.createPersoracleCreditRequestService"), true, "app runtime reads the credit request service boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleApiClient"), true, "app runtime reads the shared API client boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleProjectCardComponent"), true, "app runtime reads the project card component boundary");
     assert.strictEqual(runtimeJs.body.includes("window.createPersoracleProjectWorkspacePage"), true, "app runtime reads the workspace page boundary");
@@ -819,6 +1056,14 @@ async function exerciseServerCharacterization() {
     const runtimeUtilsJs = await requestText(port, "/src/shared/utils/runtime-utils.js");
     assert.strictEqual(runtimeUtilsJs.statusCode, 200, "shared runtime utils script is served");
     assert.strictEqual(runtimeUtilsJs.body.includes("createPersoracleRuntimeUtils"), true, "shared runtime utils script exports the runtime utils factory");
+
+    const faviconSvg = await requestText(port, "/assets/favicons/favicon-signal-p.svg");
+    assert.strictEqual(faviconSvg.statusCode, 200, "selected SVG favicon is served");
+    assert.strictEqual(faviconSvg.headers["content-type"], "image/svg+xml", "selected SVG favicon preserves the SVG content type");
+
+    const creditRequestServiceJs = await requestText(port, "/src/shared/services/credit-request-service.js");
+    assert.strictEqual(creditRequestServiceJs.statusCode, 200, "credit request service script is served");
+    assert.strictEqual(creditRequestServiceJs.body.includes("createPersoracleCreditRequestService"), true, "credit request service script exports the credit request service factory");
 
     const apiClientJs = await requestText(port, "/src/shared/services/api-client.js");
     assert.strictEqual(apiClientJs.statusCode, 200, "shared API client script is served");
@@ -943,6 +1188,115 @@ async function exerciseServerCharacterization() {
   }
 }
 
+async function exerciseVercelCharacterization() {
+  const port = 52000 + Math.floor(Math.random() * 10000);
+  const envKeys = [
+    "GEMINI_API_KEY",
+    "GEMINI_MODEL",
+    "PERSORACLE_DEFAULT_CREDIT_BUCKET_ID",
+    "PERSORACLE_CREDIT_BUCKET_HEADER",
+    "PERSORACLE_CREDIT_COOKIE_NAME",
+    "PERSORACLE_DAILY_CREDIT_FLOOR",
+    "PERSORACLE_PROJECT_SYNC_REQUEST_CREDIT"
+  ];
+  const previousEnv = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
+
+  Object.assign(process.env, {
+    GEMINI_API_KEY: "vercel-test-key",
+    GEMINI_MODEL: "gemini-2.5-flash",
+    PERSORACLE_CREDIT_BUCKET_HEADER: "x-persoracle-user-id",
+    PERSORACLE_CREDIT_COOKIE_NAME: "persoracle-credit-state",
+    PERSORACLE_DAILY_CREDIT_FLOOR: "4",
+    PERSORACLE_PROJECT_SYNC_REQUEST_CREDIT: "5"
+  });
+
+  try {
+    const { normalizeVercelRequestUrl } = loadFreshModule(VERCEL_HANDLER_PATH);
+    const apiHandler = loadFreshModule(VERCEL_API_INDEX_PATH);
+
+    assert.strictEqual(typeof apiHandler, "function", "Vercel API index exports a request handler");
+    assert.strictEqual(
+      normalizeVercelRequestUrl("/api/index?__vercel_api_path=projects/summary&draft=1"),
+      "/api/projects/summary?draft=1",
+      "Vercel rewrite normalization restores the original API pathname"
+    );
+
+    const server = http.createServer(apiHandler);
+    await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(port, "127.0.0.1", resolve);
+    });
+
+    try {
+      const hostedSameOriginHealth = await requestJsonRequest(port, "/api/index?__vercel_api_path=health", {
+        headers: {
+          Origin: "https://preview.persoracle.app",
+          Host: "preview.persoracle.app"
+        }
+      });
+      assert.strictEqual(hostedSameOriginHealth.statusCode, 200, "Vercel adapter accepts same-host preview origins");
+      assert.strictEqual(
+        hostedSameOriginHealth.headers["access-control-allow-origin"],
+        "https://preview.persoracle.app",
+        "Vercel adapter preserves same-host CORS headers"
+      );
+
+      const creditStatus = await requestJsonRequest(port, "/api/index?__vercel_api_path=credits", {
+        headers: {
+          Host: "preview.persoracle.app"
+        }
+      });
+      assert.strictEqual(creditStatus.statusCode, 200, "Vercel adapter serves the shared credit status endpoint");
+      assert.strictEqual(creditStatus.body.result.bucketId.startsWith("browser-"), true, "Vercel adapter creates a browser bucket when no signed cookie exists");
+      assert.strictEqual(creditStatus.body.result.remaining, 4, "Vercel adapter preserves the configured credit balance");
+      const cookieBackedStatus = await requestJsonRequest(port, "/api/index?__vercel_api_path=credits", {
+        headers: {
+          Host: "preview.persoracle.app",
+          Cookie: readCookieHeader(creditStatus.headers)
+        }
+      });
+      assert.strictEqual(cookieBackedStatus.body.result.bucketId, creditStatus.body.result.bucketId, "Vercel adapter reuses the signed browser bucket on follow-up requests");
+      assert.strictEqual(cookieBackedStatus.body.result.source, "cookie", "Vercel adapter reports cookie-backed identity after the initial request");
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+
+    const vercelConfig = JSON.parse(fs.readFileSync(VERCEL_CONFIG_PATH, "utf8"));
+    assert.strictEqual(vercelConfig.buildCommand, "npm run build:public", "Vercel config preserves the public build command");
+    assert.strictEqual(vercelConfig.outputDirectory, "public", "Vercel config serves the generated public directory");
+    assert.strictEqual(vercelConfig.functions["api/index.js"].maxDuration, 60, "Vercel config preserves the API function timeout");
+    assert.deepStrictEqual(
+      vercelConfig.rewrites,
+      [
+        {
+          source: "/api/:path*",
+          destination: "/api/index?__vercel_api_path=:path*"
+        }
+      ],
+      "Vercel config routes every API path through the single deployment adapter"
+    );
+
+    const vercelIgnore = fs.readFileSync(VERCEL_IGNORE_PATH, "utf8");
+    assert.strictEqual(vercelIgnore.includes("tests/"), true, "Vercel ignore excludes local test artifacts");
+    assert.strictEqual(vercelIgnore.includes("server.js"), true, "Vercel ignore excludes the local-only bootstrap entry");
+  } finally {
+    envKeys.forEach((key) => {
+      if (previousEnv[key] === undefined) delete process.env[key];
+      else process.env[key] = previousEnv[key];
+    });
+  }
+}
+
+function readCookieHeader(headers) {
+  const setCookie = headers && headers["set-cookie"];
+  if (!setCookie) return "";
+  const values = Array.isArray(setCookie) ? setCookie : [setCookie];
+  return values
+    .map((entry) => String(entry || "").split(";")[0].trim())
+    .filter(Boolean)
+    .join("; ");
+}
+
 async function main() {
   syntaxCheck(APP_PATH);
   syntaxCheck(RUNTIME_PATH);
@@ -950,6 +1304,7 @@ async function main() {
   syntaxCheck(SHARED_I18N_PATH);
   syntaxCheck(STATIC_TRANSLATIONS_PATH);
   syntaxCheck(RUNTIME_UTILS_PATH);
+  syntaxCheck(CREDIT_REQUEST_SERVICE_PATH);
   syntaxCheck(API_CLIENT_PATH);
   syntaxCheck(SHARED_STATE_PATH);
   syntaxCheck(UI_STATE_PATH);
@@ -981,9 +1336,23 @@ async function main() {
   syntaxCheck(SUMMARY_SERVICE_PATH);
   syntaxCheck(SUMMARY_WORKFLOW_PATH);
   syntaxCheck(APP_ROUTER_PATH);
+  syntaxCheck(PUBLIC_BUILD_SCRIPT_PATH);
   syntaxCheck(SERVER_PATH);
+  syntaxCheck(SERVER_CONTEXT_PATH);
+  syntaxCheck(REQUEST_HANDLER_PATH);
+  syntaxCheck(VERCEL_HANDLER_PATH);
+  syntaxCheck(CREDIT_CONTROLLER_PATH);
+  syntaxCheck(CREDIT_BUCKET_RESOLVER_PATH);
+  syntaxCheck(CREDIT_COOKIE_STORE_PATH);
+  syntaxCheck(CREDIT_SESSION_SERVICE_PATH);
+  syntaxCheck(CREDIT_SERVICE_PATH);
+  syntaxCheck(COOKIE_UTILS_PATH);
+  syntaxCheck(VERCEL_API_INDEX_PATH);
   await exerciseAppCharacterization();
+  exercisePublicBuildCharacterization();
+  await exerciseCreditServiceCharacterization();
   await exerciseServerCharacterization();
+  await exerciseVercelCharacterization();
   console.log("MVP v1 characterization checks passed.");
 }
 

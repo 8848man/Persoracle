@@ -1,0 +1,11 @@
+.local/
+docs/
+tests/
+README.md
+run-local.cmd
+run-local.ps1
+server.js
+.env
+.env.local
+.env.example
+.env.local.example
