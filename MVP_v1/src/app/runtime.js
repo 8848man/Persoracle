@@ -638,7 +638,7 @@ function createEmptyProjectView() {
     solution: "",
     pricing: "",
     alternative: "",
-    inputMode: "structured",
+    inputMode: "narrative",
     narrative: "",
     syncState: { fieldCount: 0, missing: [], updatedAt: null },
     summary: null,
@@ -732,7 +732,7 @@ function handleAiRequestError(error) {
     : 0;
   const refill = error.credits && Number.isFinite(Number(error.credits.dailyRefillTarget))
     ? Number(error.credits.dailyRefillTarget)
-    : 100;
+    : 50;
   showToast(t("toast.creditLimitReached", { remaining, refill }));
 }
 

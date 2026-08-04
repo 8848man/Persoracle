@@ -268,6 +268,7 @@ ${runtimeCode}
   renderInputMode = () => {};
 
   const blank = createProject();
+  assert.strictEqual(blank.inputMode, "narrative", "new projects default to narrative input mode");
   blank.name = t("project.untitled");
   blank.audience = "";
   blank.problem = "";
@@ -347,10 +348,10 @@ ${runtimeCode}
   projectStore.deleteProject(singleProjectState, workspaceProject.id);
   assert.strictEqual(singleProjectState.projects.length, 0, "project deletion can remove the final local project");
   assert.strictEqual(singleProjectState.activeProjectId, "", "project deletion clears the active project id when the final project is removed");
-  handleAiRequestError({ code: "insufficient_credits", credits: { remaining: 0, dailyRefillTarget: 100 } });
+  handleAiRequestError({ code: "insufficient_credits", credits: { remaining: 0, dailyRefillTarget: 50 } });
   assert.strictEqual(
     els.toast.textContent,
-    t("toast.creditLimitReached", { remaining: 0, refill: 100 }),
+    t("toast.creditLimitReached", { remaining: 0, refill: 50 }),
     "credit exhaustion surfaces through the localized toast contract"
   );
   let capturedCreditHeaders = null;
@@ -363,7 +364,7 @@ ${runtimeCode}
           result: {
             bucketId: "browser-abc123def456",
             remaining: 88,
-            dailyRefillTarget: 100,
+            dailyRefillTarget: 50,
             headerName: "x-persoracle-user-id",
             costs: { projectSync: 1 }
           }

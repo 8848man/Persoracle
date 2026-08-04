@@ -1,5 +1,5 @@
 function createCreditService({ dailyRefillTarget, costs, now = () => new Date() }) {
-  const refillFloor = normalizeNonNegativeInteger(dailyRefillTarget, 100);
+  const refillFloor = normalizeNonNegativeInteger(dailyRefillTarget, 50);
 
   function createBucketState(input = {}) {
     return {

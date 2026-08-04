@@ -22,7 +22,7 @@ The current implementation resolves a credit bucket per request.
 - Credits are persisted in a local ledger file at `MVP_v1/.local/credit-state.json` by default.
 - The current local ledger stores multiple buckets in one file.
 - Once per local calendar day, if the remaining balance is below the configured floor, the balance is refilled to that floor.
-- The default daily refill floor is `100`.
+- The default daily refill floor is `50`.
 - Each AI request consumes a weighted cost from `1` to `5`.
 
 ## Credit Status API
