@@ -14,7 +14,7 @@
           <span class="brand-symbol" aria-hidden="true">P</span>
           <span>
             <strong>Persoracle</strong>
-            <small>Signal Lab</small>
+            <small>Idea Review</small>
           </span>
         </button>
         <nav class="top-actions" aria-label="Workspace actions">
@@ -31,17 +31,17 @@
           <canvas id="signalCanvas" class="signal-canvas" aria-hidden="true"></canvas>
           <div class="hero-inner">
             <div class="hero-copy">
-              <p class="eyebrow">Persona evidence console</p>
-              <h1 id="heroTitle">Validate ideas through distinct Persona signals.</h1>
+              <p class="eyebrow">Idea feedback from different customer angles</p>
+              <h1 id="heroTitle">See how different customer types react to your idea.</h1>
               <p>
-                Move from project definition to Persona results, follow-up interviews, and decision notes without an account.
+                Describe your project, compare reactions from different personas, and keep follow-up questions and decision notes in one place.
               </p>
               <div class="hero-actions">
-                <button class="btn primary" id="enterWorkspace" type="button">Enter workspace</button>
+                <button class="btn primary" id="enterWorkspace" type="button">Open projects</button>
                 <button class="btn secondary hero-link" id="landingNewProject" type="button">New project</button>
               </div>
             </div>
-            <aside class="signal-console" aria-label="Local signal snapshot">
+            <aside class="signal-console" aria-label="Project snapshot">
               <div>
                 <span>Avg signal</span>
                 <strong id="heroSignal">0</strong>
@@ -61,7 +61,7 @@
         <section class="view workspace-view" id="workspaceView" aria-labelledby="workspaceTitle" hidden>
           <div class="page-header">
             <div>
-              <p class="eyebrow">Local workspace</p>
+              <p class="eyebrow">Saved in this browser</p>
               <h1 id="workspaceTitle">Projects</h1>
             </div>
             <button class="btn primary" id="newProject" type="button">New project</button>
@@ -84,8 +84,8 @@
                 <strong id="workspaceSignal">0</strong>
               </div>
               <div class="storage-note">
-                <strong>Browser local</strong>
-                <span>Workspace data stays in this browser until reset.</span>
+                <strong>Stored locally</strong>
+                <span>Project data stays in this browser until you reset it.</span>
               </div>
             </aside>
           </div>
@@ -97,7 +97,7 @@
               <button class="back-button" id="backWorkspace" type="button">Back to workspace</button>
               <div>
                 <p class="eyebrow">Active project</p>
-                <h2 id="projectShellTitle">Untitled signal</h2>
+                <h2 id="projectShellTitle">Untitled project</h2>
               </div>
               <nav class="step-nav" aria-label="Project flow">
                 <button class="step-button is-active" type="button" data-step="define">
@@ -114,7 +114,7 @@
                 </button>
                 <button class="step-button" type="button" data-step="interview">
                   <span>04</span>
-                  <strong>Interview / Memo</strong>
+                  <strong>Follow-up</strong>
                 </button>
               </nav>
               <div class="project-metrics">
@@ -147,11 +147,11 @@
                 </div>
                 <div class="input-mode-panel">
                   <div class="segmented-control" role="group" aria-label="Project input mode">
-                    <button class="mode-toggle is-active" id="narrativeMode" type="button" data-input-mode="narrative">Narrative</button>
-                    <button class="mode-toggle" id="structuredMode" type="button" data-input-mode="structured">Structured</button>
+                    <button class="mode-toggle is-active" id="narrativeMode" type="button" data-input-mode="narrative">Describe freely</button>
+                    <button class="mode-toggle" id="structuredMode" type="button" data-input-mode="structured">Form</button>
                   </div>
                   <div class="input-mode-assist">
-                    <p id="inputModeCopy" class="mode-copy">Start with a title and freeform description. The local AI sync filter will align the structured fields.</p>
+                    <p id="inputModeCopy" class="mode-copy">Start with a title and a plain-language description. Persoracle will organize the details for you.</p>
                     <button class="btn secondary compact" id="fillExampleBrief" type="button">Use example</button>
                   </div>
                 </div>
@@ -188,12 +188,12 @@
                   </label>
                   <div class="sync-panel">
                     <div>
-                      <p class="eyebrow">AI sync filter</p>
-                      <h3 id="syncTitle">Narrative to structured fields</h3>
-                      <p id="syncCopy">The local filter extracts target, problem, solution, pricing, and alternatives from the narrative.</p>
+                      <p class="eyebrow">Organize with AI</p>
+                      <h3 id="syncTitle">Turn your description into project fields</h3>
+                      <p id="syncCopy">Persoracle pulls out the audience, problem, solution, pricing, and alternatives from your description.</p>
                     </div>
                     <div class="sync-actions">
-                      <button class="btn secondary" id="syncNarrative" type="button">Sync fields</button>
+                      <button class="btn secondary" id="syncNarrative" type="button">Fill fields</button>
                       <span class="status-label" id="syncStatus">Ready</span>
                     </div>
                   </div>
@@ -253,7 +253,7 @@
                 <div class="result-grid" id="resultGrid"></div>
                 <div class="step-actions">
                   <button class="btn secondary" data-go-step="personas" type="button">Back</button>
-                  <button class="btn primary" id="goInterviewStep" type="button">Next: Interview / Memo</button>
+                  <button class="btn primary" id="goInterviewStep" type="button">Next: Follow-up</button>
                 </div>
               </section>
 
@@ -261,7 +261,7 @@
                 <div class="panel-heading">
                   <div>
                     <p class="eyebrow">Step 04</p>
-                    <h2 id="insightTitle">Interview / Memo</h2>
+                    <h2 id="insightTitle">Follow-up notes</h2>
                   </div>
                   <button class="btn secondary" id="clearInsights" type="button">Clear insights</button>
                 </div>
@@ -313,7 +313,7 @@
             <strong id="creditRemainingValue">--</strong>
           </div>
           <div class="summary-metric">
-            <span id="creditRefillLabel">Daily refill floor</span>
+            <span id="creditRefillLabel">Daily refill</span>
             <strong id="creditRefillValue">--</strong>
           </div>
           <div class="summary-metric">
@@ -331,11 +331,11 @@
             <p id="creditPolicyRefillCopy">Balances below the floor refill on the next daily reset.</p>
           </div>
           <div class="summary-point">
-            <span id="creditPolicyWeightLabel">Weighted requests</span>
+            <span id="creditPolicyWeightLabel">Cost per action</span>
             <p id="creditPolicyWeightCopy">Each AI action consumes weighted credits.</p>
           </div>
           <div class="summary-point">
-            <span id="creditPolicyIdentityLabel">Hosted identity</span>
+            <span id="creditPolicyIdentityLabel">How credits are tracked</span>
             <p id="creditPolicyIdentityCopy">This MVP meters the current browser bucket. Hosted production should bind credits to verified auth.</p>
           </div>
         </div>
@@ -354,7 +354,7 @@
             <input id="creditRequestEmail" type="email" autocomplete="email" />
           </label>
           <label class="wide">
-            <span id="creditRequestReasonLabel">Why do you need more tokens?</span>
+            <span id="creditRequestReasonLabel">Why do you need more credits?</span>
             <textarea id="creditRequestReason" rows="4"></textarea>
           </label>
         </div>
@@ -380,7 +380,7 @@
         </div>
         <div class="delete-project-name">
           <span id="deleteProjectNameLabel">Project to delete</span>
-          <strong id="deleteProjectNameValue">Untitled signal</strong>
+          <strong id="deleteProjectNameValue">Untitled project</strong>
         </div>
         <label class="wide delete-project-input">
           <span id="deleteProjectInputLabel">Type the project name to confirm deletion.</span>
@@ -461,7 +461,7 @@
           <button class="btn primary" id="sendInterview" type="button">Ask</button>
         </div>
         <div class="dialog-actions">
-          <button class="btn secondary" id="closeInterview" type="button">Close & summarize</button>
+          <button class="btn secondary" id="closeInterview" type="button">Close and summarize</button>
         </div>
       </form>
     </dialog>
