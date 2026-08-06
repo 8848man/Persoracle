@@ -1,0 +1,114 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasOnlyKeys(data, allowedKeys) {
+      return data.keys().hasOnly(allowedKeys);
+    }
+
+    function isOptionalString(value, maxLength) {
+      return value == null || (value is string && value.size() <= maxLength);
+    }
+
+    function isRequiredString(value, minLength, maxLength) {
+      return value is string && value.size() >= minLength && value.size() <= maxLength;
+    }
+
+    function isOptionalInt(value) {
+      return value == null || value is int;
+    }
+
+    function isOptionalMap(value) {
+      return value == null || value is map;
+    }
+
+    match /eventLogs_v1/{docId} {
+      allow create: if isSignedIn()
+        && hasOnlyKeys(
+          request.resource.data,
+          [
+            'eventName',
+            'eventVersion',
+            'category',
+            'source',
+            'occurredAt',
+            'receivedAt',
+            'environment',
+            'appVersion',
+            'language',
+            'view',
+            'step',
+            'sessionId',
+            'bucketId',
+            'projectId',
+            'personaId',
+            'requestId',
+            'status',
+            'props',
+            'expireAt'
+          ]
+        )
+        && isRequiredString(request.resource.data.eventName, 1, 64)
+        && request.resource.data.eventVersion is int
+        && isRequiredString(request.resource.data.category, 1, 32)
+        && isRequiredString(request.resource.data.source, 1, 64)
+        && isRequiredString(request.resource.data.occurredAt, 1, 64)
+        && request.resource.data.receivedAt is timestamp
+        && isRequiredString(request.resource.data.environment, 1, 24)
+        && isOptionalString(request.resource.data.appVersion, 24)
+        && isOptionalString(request.resource.data.language, 8)
+        && isOptionalString(request.resource.data.view, 24)
+        && isOptionalString(request.resource.data.step, 24)
+        && isRequiredString(request.resource.data.sessionId, 1, 160)
+        && isOptionalString(request.resource.data.bucketId, 160)
+        && isOptionalString(request.resource.data.projectId, 160)
+        && isOptionalString(request.resource.data.personaId, 160)
+        && isOptionalString(request.resource.data.requestId, 160)
+        && isOptionalString(request.resource.data.status, 24)
+        && isOptionalMap(request.resource.data.props)
+        && request.resource.data.expireAt is timestamp;
+
+      allow read, update, delete: if false;
+    }
+
+    match /creditRequests/{docId} {
+      allow create: if isSignedIn()
+        && hasOnlyKeys(
+          request.resource.data,
+          [
+            'bucketId',
+            'contactEmail',
+            'note',
+            'remainingCredits',
+            'dailyRefillTarget',
+            'language',
+            'status',
+            'source',
+            'clientRequestedAt',
+            'createdAt',
+            'firebaseUid'
+          ]
+        )
+        && isRequiredString(request.resource.data.bucketId, 1, 160)
+        && isRequiredString(request.resource.data.contactEmail, 3, 160)
+        && isOptionalString(request.resource.data.note, 600)
+        && isOptionalInt(request.resource.data.remainingCredits)
+        && isOptionalInt(request.resource.data.dailyRefillTarget)
+        && isOptionalString(request.resource.data.language, 8)
+        && request.resource.data.status == 'requested'
+        && request.resource.data.source == 'mvp_v1_credit_dialog'
+        && isRequiredString(request.resource.data.clientRequestedAt, 1, 64)
+        && request.resource.data.createdAt is timestamp
+        && isOptionalString(request.resource.data.firebaseUid, 160);
+
+      allow read, update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

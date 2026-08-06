@@ -174,7 +174,7 @@
         personaId: sanitizeIdentifier(payload.personaId),
         requestId: sanitizeIdentifier(payload.requestId),
         status: sanitizeShortString(payload.status, 24),
-        expireAt: new Date(occurredAtMs + (retentionDays * 24 * 60 * 60 * 1000)).toISOString()
+        expireAt: new Date(occurredAtMs + (retentionDays * 24 * 60 * 60 * 1000))
       };
       if (props) document.props = props;
       Object.keys(document).forEach((key) => {
