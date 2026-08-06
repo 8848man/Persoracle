@@ -1,5 +1,6 @@
 ﻿const {
   STORAGE_KEY,
+  APP_VERSION,
   ASSET_BASE,
   MAX_LOCAL_PROJECTS,
   CREDIT_BUCKET_STORAGE_KEY,
@@ -72,7 +73,9 @@ const appRouter = window.createPersoracleAppRouter({
   render,
   resizeCanvas,
   ensureRecommendations,
-  getActiveProject
+  getActiveProject,
+  onViewChanged: handleViewChanged,
+  onStepChanged: handleStepChanged
 });
 const apiClient = window.createPersoracleApiClient({
   fetch: window.fetch.bind(window),
@@ -87,10 +90,33 @@ const apiClient = window.createPersoracleApiClient({
     refreshCreditStatus({ force: true });
   }
 });
+const firebaseClient = typeof window.createPersoracleFirebaseClient === "function"
+  ? window.createPersoracleFirebaseClient({})
+  : null;
+const eventLogger = typeof window.createPersoracleEventLogger === "function"
+  ? window.createPersoracleEventLogger({
+    window,
+    document,
+    location: window.location,
+    sessionStorage: window.sessionStorage,
+    setTimeout: window.setTimeout.bind(window),
+    clearTimeout: window.clearTimeout.bind(window),
+    crypto: window.crypto,
+    firebaseClient,
+    catalog: window.PersoracleEventCatalog || {},
+    appVersion: APP_VERSION,
+    getLanguage: currentLang,
+    getView: () => uiStore.getView(state),
+    getStep: () => uiStore.getStep(state),
+    getBucketId: () => apiClient.getCreditBucketId(),
+    console: window.console || console
+  })
+  : { track() {}, flush() {} };
 const creditRequestService = window.createPersoracleCreditRequestService({
   storage: localStorage,
   cooldownStorageKey: CREDIT_REQUEST_COOLDOWN_STORAGE_KEY,
-  cooldownMs: CREDIT_REQUEST_COOLDOWN_MS
+  cooldownMs: CREDIT_REQUEST_COOLDOWN_MS,
+  firebaseClient
 });
 const overlayUi = window.createPersoracleOverlayUi({
   window,
@@ -139,7 +165,8 @@ const projectWorkflow = window.createPersoracleProjectWorkflow({
   renderSummary,
   renderWorkspace,
   renderProjectChrome,
-  getActiveProject
+  getActiveProject,
+  trackEvent
 });
 const personaState = window.createPersoraclePersonaState({
   currentLang,
@@ -220,7 +247,8 @@ const resultsWorkflow = window.createPersoracleResultsWorkflow({
   render,
   delay,
   getActiveProject,
-  getPersonaById
+  getPersonaById,
+  trackEvent
 });
 const personaCardComponent = window.createPersoraclePersonaCardComponent({
   t,
@@ -266,6 +294,7 @@ const personaWorkflow = window.createPersoraclePersonaWorkflow({
   getLibrary,
   ensurePersonaInstances,
   saveState,
+  trackEvent,
   isLibraryReady: () => personaLibraryReady,
   setLibraryReady: (ready) => {
     personaLibraryReady = ready;
@@ -319,6 +348,7 @@ const interviewWorkflow = window.createPersoracleInterviewWorkflow({
   getPersonaDisplayName,
   getFeedbackView,
   getLatestRun,
+  trackEvent,
   getCurrentInterview: () => currentInterview,
   setCurrentInterview: (interview) => {
     currentInterview = interview;
@@ -357,6 +387,7 @@ const summaryWorkflow = window.createPersoracleSummaryWorkflow({
   setBriefForm,
   getActiveProject,
   delay,
+  trackEvent,
   isSummaryGenerationActive: () => summaryGenerationActive,
   setSummaryGenerationActive: (active) => {
     summaryGenerationActive = active;
@@ -385,6 +416,13 @@ function start() {
   });
   renderCreditStatus();
   refreshCreditStatus();
+  trackEvent("app_opened", {
+    props: {
+      projectCount: state.projects.length,
+      view: uiStore.getView(state),
+      step: uiStore.getStep(state)
+    }
+  });
 }
 
 function cacheElements() {
@@ -413,7 +451,14 @@ function bindEvents() {
   els.brandHome.addEventListener("click", () => showView("landing"));
   if (els.openCreditDialog) els.openCreditDialog.addEventListener("click", openCreditDialog);
   els.languageToggle.addEventListener("click", toggleLanguage);
-  els.enterWorkspace.addEventListener("click", () => showView("workspace"));
+  els.enterWorkspace.addEventListener("click", () => {
+    trackEvent("landing_enter_clicked", {
+      props: {
+        projectCount: state.projects.length
+      }
+    });
+    showView("workspace");
+  });
   els.backWorkspace.addEventListener("click", () => showView("workspace"));
   els.landingNewProject.addEventListener("click", createAndOpenProject);
   els.newProject.addEventListener("click", createAndOpenProject);
@@ -483,6 +528,12 @@ function bindEvents() {
     projectStore.openProject(state, card.dataset.openProject);
     saveState();
     render();
+    trackEvent("project_opened", {
+      projectId: card.dataset.openProject,
+      props: {
+        projectCount: state.projects.length
+      }
+    });
   });
 
   els.summarizeProject.addEventListener("click", runSummaryGeneration);
@@ -507,6 +558,12 @@ function bindEvents() {
     renderLibraryGrid();
     showDialog(els.libraryDialog);
     els.librarySearch.focus();
+    trackEvent("persona_library_opened", {
+      projectId: getActiveProject().id,
+      props: {
+        selectedPersonaCount: getActiveProject().selectedPersonaIds.length
+      }
+    });
   });
   els.librarySearch.addEventListener("input", renderLibraryGrid);
   els.openCustomPersona.addEventListener("click", () => showDialog(els.customDialog));
@@ -528,10 +585,17 @@ function bindEvents() {
 
   els.clearInsights.addEventListener("click", () => {
     const project = getActiveProject();
+    const clearedCount = project.insights.length;
     project.insights = [];
     saveState();
     renderInsightsAndMemos();
     renderProjectChrome();
+    trackEvent("insights_cleared", {
+      projectId: project.id,
+      props: {
+        clearedCount
+      }
+    });
     showToast(t("toast.insightsCleared"));
   });
 
@@ -574,6 +638,22 @@ function currentLang() {
   return uiStore.currentLang();
 }
 
+function trackEvent(eventName, payload = {}) {
+  if (!eventName || !eventLogger || typeof eventLogger.track !== "function") return null;
+  return eventLogger.track(eventName, payload);
+}
+
+function handleViewChanged(view) {
+  if (view !== "workspace") return;
+  trackEvent("workspace_opened", {
+    props: {
+      projectCount: state.projects.length
+    }
+  });
+}
+
+function handleStepChanged() {}
+
 function t(key, params = {}) {
   const lang = currentLang();
   const template = (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
@@ -586,6 +666,11 @@ function toggleLanguage() {
   uiStore.toggleLanguage(state);
   saveState();
   render();
+  trackEvent("language_changed", {
+    props: {
+      language: currentLang()
+    }
+  });
   showToast(t("toast.language"));
 }
 
@@ -621,6 +706,13 @@ function createAndOpenProject() {
   }
   saveState();
   render();
+  trackEvent("project_created", {
+    projectId: project.id,
+    props: {
+      projectCount: state.projects.length,
+      inputMode: project.inputMode
+    }
+  });
   showToast(t("toast.projectCreated"));
   return project;
 }
@@ -722,6 +814,13 @@ function confirmDeleteProject() {
   saveState();
   if (els.deleteProjectDialog && els.deleteProjectDialog.open) els.deleteProjectDialog.close("confirm");
   render();
+  trackEvent("project_deleted", {
+    projectId: deletedProject.id,
+    props: {
+      projectCount: state.projects.length,
+      hadSummary: Boolean(deletedProject.summary)
+    }
+  });
   showToast(t("toast.projectDeleted", { name: projectName }));
 }
 
@@ -733,6 +832,15 @@ function handleAiRequestError(error) {
   const refill = error.credits && Number.isFinite(Number(error.credits.dailyRefillTarget))
     ? Number(error.credits.dailyRefillTarget)
     : 50;
+  trackEvent("credit_limit_hit", {
+    status: "blocked",
+    props: {
+      remainingCredits: remaining,
+      dailyRefillTarget: refill,
+      action: error.credits && error.credits.action ? String(error.credits.action) : "",
+      required: error.credits && Number.isFinite(Number(error.credits.required)) ? Number(error.credits.required) : null
+    }
+  });
   showToast(t("toast.creditLimitReached", { remaining, refill }));
 }
 
@@ -836,6 +944,16 @@ async function refreshCreditStatus(options = {}) {
     const nextStatus = await apiClient.getCreditStatus();
     if (nextStatus) creditStatus = nextStatus;
     renderCreditStatus();
+    if (nextStatus) {
+      trackEvent("credit_status_loaded", {
+        status: "success",
+        props: {
+          remainingCredits: Number.isFinite(Number(nextStatus.remaining)) ? Number(nextStatus.remaining) : null,
+          dailyRefillTarget: Number.isFinite(Number(nextStatus.dailyRefillTarget)) ? Number(nextStatus.dailyRefillTarget) : null,
+          hasCosts: Boolean(nextStatus.costs)
+        }
+      });
+    }
     return creditStatus;
   })();
   try {
@@ -848,6 +966,13 @@ async function refreshCreditStatus(options = {}) {
 async function openCreditDialog() {
   renderCreditStatus();
   showDialog(els.creditDialog);
+  const status = getCreditStatusView();
+  trackEvent("credit_dialog_opened", {
+    props: {
+      remainingCredits: Number.isFinite(Number(status.remaining)) ? Number(status.remaining) : null,
+      dailyRefillTarget: Number.isFinite(Number(status.dailyRefillTarget)) ? Number(status.dailyRefillTarget) : null
+    }
+  });
   if (els.creditRequestEmail && !els.creditRequestEmail.value.trim()) els.creditRequestEmail.focus();
   else if (els.creditRequestReason) els.creditRequestReason.focus();
   await refreshCreditStatus({ force: true });
@@ -870,10 +995,20 @@ async function submitCreditRequest() {
     if (els.creditRequestReason) els.creditRequestReason.value = "";
     hideDialogToast(true);
     renderCreditStatus();
+    trackEvent("credit_request_submitted", {
+      status: "success",
+      props: {
+        remainingCredits: Number.isFinite(Number(status.remaining)) ? Number(status.remaining) : null,
+        dailyRefillTarget: Number.isFinite(Number(status.dailyRefillTarget)) ? Number(status.dailyRefillTarget) : null
+      }
+    });
     showToast(t("toast.creditRequestSent"));
   } catch (error) {
     hideDialogToast(true);
     renderCreditStatus();
+    trackEvent("credit_request_failed", {
+      status: error && error.code ? String(error.code) : "error"
+    });
     if (error && error.code === "credit_request_cooldown") {
       showDialogToast(t("toast.creditRequestCooldown"));
       return;
@@ -1496,16 +1631,27 @@ function exportState() {
   anchor.download = `persoracle-signal-lab-${new Date().toISOString().slice(0, 10)}.json`;
   anchor.click();
   URL.revokeObjectURL(url);
+  trackEvent("export_clicked", {
+    props: {
+      projectCount: state.projects.length
+    }
+  });
   showToast(t("toast.exported"));
 }
 
 function resetState() {
   const confirmed = window.confirm(t("confirm.reset"));
   if (!confirmed) return;
+  const projectCountBeforeReset = state.projects.length;
   store.clearState();
   state = loadState();
   saveState();
   render();
+  trackEvent("reset_confirmed", {
+    props: {
+      projectCountBeforeReset
+    }
+  });
   showToast(t("toast.reset"));
 }
 
@@ -1531,6 +1677,11 @@ function toggleMotion() {
   uiStore.setMotionEnabled(state, signalAnimation.enabled);
   saveState();
   if (signalAnimation.enabled) animateCanvas();
+  trackEvent("motion_toggled", {
+    props: {
+      enabled: signalAnimation.enabled
+    }
+  });
   showToast(signalAnimation.enabled ? t("toast.motionOn") : t("toast.motionOff"));
 }
 

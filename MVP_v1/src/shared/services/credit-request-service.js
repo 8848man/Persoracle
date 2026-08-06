@@ -4,8 +4,9 @@
   const FIREBASE_FIRESTORE_URL = "https://www.gstatic.com/firebasejs/12.16.0/firebase-firestore.js";
   const DEFAULT_COLLECTION_NAME = "creditRequests";
   const DEFAULT_SOURCE = "mvp_v1_credit_dialog";
-  const DEFAULT_APP_NAME = "persoracle-credit-request";
-  const DEFAULT_CONFIG = Object.freeze({
+  const firebaseDefaults = globalObject.PersoracleFirebaseDefaults || {};
+  const DEFAULT_APP_NAME = firebaseDefaults.appName || "persoracle-credit-request";
+  const DEFAULT_CONFIG = Object.freeze(firebaseDefaults.config || {
     apiKey: "AIzaSyBUfF-0s20O9xcTLHNOOvxGgmZECWugUYM",
     authDomain: "persoracle-credit-request.firebaseapp.com",
     projectId: "persoracle-credit-request",
@@ -121,6 +122,9 @@
     }
 
     async function ensureFirebaseContext() {
+      if (deps.firebaseClient && typeof deps.firebaseClient.ensureFirestoreContext === "function") {
+        return deps.firebaseClient.ensureFirestoreContext();
+      }
       if (firebaseContextPromise) return firebaseContextPromise;
       firebaseContextPromise = (async () => {
         const [{ initializeApp, getApps }, { getAuth, signInAnonymously }, { getFirestore, collection, addDoc, serverTimestamp }] = await Promise.all([

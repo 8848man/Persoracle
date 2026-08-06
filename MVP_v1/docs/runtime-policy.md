@@ -52,6 +52,24 @@ The current implementation resolves a credit bucket per request.
   - Firestore security rules should restrict writes to the intended collection and allowed fields.
   - App Check should be enabled if the hosted deployment needs additional abuse resistance.
 
+## Firebase Event Logging
+
+- The browser now writes product event logs into Firebase Firestore for MVP usage analysis.
+- Event logs are written to the `eventLogs_v1` collection through the shared Firebase client layer.
+- Event writes are fire-and-forget and must not block UI flows.
+- The client records browser continuity with:
+  - `bucketId`
+  - `sessionId`
+  - `projectId` when relevant
+- Event logging must not store raw user-authored content such as:
+  - project narratives
+  - memo bodies
+  - interview messages
+  - credit request notes
+  - email addresses
+- Logged props should stay limited to counts, booleans, enum-like labels, and stable ids.
+- The recommended retention window for `eventLogs_v1` is `90` days via Firestore TTL on `expireAt`.
+
 ## Environment Variables
 
 The server reads both `.env` and `.env.local`.
