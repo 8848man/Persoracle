@@ -4,7 +4,15 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "build:public": "node scripts/build-public.js",
+    "build": "node scripts/build-amplitude-client.js && node scripts/build-public.js",
+    "build:amplitude": "node scripts/build-amplitude-client.js",
+    "build:public": "node scripts/build-amplitude-client.js && node scripts/build-public.js",
     "test:characterization": "node tests/characterization.test.js"
+  },
+  "dependencies": {
+    "@amplitude/unified": "^1.1.28"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

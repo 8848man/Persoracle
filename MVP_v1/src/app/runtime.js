@@ -405,6 +405,16 @@ let signalAnimation = {
   frame: null,
   particles: []
 };
+const amplitudeBriefEntryProjectIds = new Set();
+const AMPLITUDE_FUNNEL_EVENTS = Object.freeze({
+  project_created: "Created Project",
+  project_summary_completed: "Generated Project Summary",
+  persona_selected: "Selected Persona",
+  validation_requested: "Ran Validation",
+  validation_completed: "Viewed Validation Results",
+  interview_question_sent: "Asked Follow Up Question",
+  memo_saved: "Saved Memo"
+});
 
 function start() {
   window.PersoracleBootstrap({
@@ -472,6 +482,7 @@ function bindEvents() {
   els.projectNarrative.addEventListener("input", () => {
     const project = getActiveProject();
     project.narrative = els.projectNarrative.value;
+    trackProjectBriefEntered(project, "narrative");
     projectStore.touchProject(project);
     saveState();
     renderInputMode();
@@ -509,6 +520,7 @@ function bindEvents() {
     const field = map[event.target.id];
     if (!field) return;
     project[field] = event.target.value;
+    trackProjectBriefEntered(project, field);
     projectStore.touchProject(project);
     saveState();
     renderProjectChrome();
@@ -640,7 +652,60 @@ function currentLang() {
 
 function trackEvent(eventName, payload = {}) {
   if (!eventName || !eventLogger || typeof eventLogger.track !== "function") return null;
-  return eventLogger.track(eventName, payload);
+  const entry = eventLogger.track(eventName, payload);
+  trackAmplitudeFunnelEvent(eventName, payload);
+  return entry;
+}
+
+function trackAmplitudeEvent(eventName, properties = {}) {
+  const amplitudeClient = window.PersoracleAmplitude;
+  if (!amplitudeClient || typeof amplitudeClient.track !== "function") return null;
+  return amplitudeClient.track(eventName, properties);
+}
+
+function trackAmplitudeFunnelEvent(internalEventName, payload = {}) {
+  const amplitudeEventName = AMPLITUDE_FUNNEL_EVENTS[internalEventName];
+  if (!amplitudeEventName) return null;
+  return trackAmplitudeEvent(amplitudeEventName, buildAmplitudeProperties(payload));
+}
+
+function buildAmplitudeProperties(payload = {}) {
+  const props = payload.props && typeof payload.props === "object" ? payload.props : {};
+  return {
+    ...(payload.projectId ? { project_id: payload.projectId } : {}),
+    ...(payload.personaId ? { persona_id: payload.personaId } : {}),
+    ...(payload.status ? { status: payload.status } : {}),
+    ...(props.projectCount !== undefined ? { project_count: props.projectCount } : {}),
+    ...(props.inputMode ? { input_mode: props.inputMode } : {}),
+    ...(props.selectedPersonaCount !== undefined ? { selected_persona_count: props.selectedPersonaCount } : {}),
+    ...(props.unknownCount !== undefined ? { unknown_count: props.unknownCount } : {}),
+    ...(props.feedbackCount !== undefined ? { feedback_count: props.feedbackCount } : {}),
+    ...(props.messageCount !== undefined ? { message_count: props.messageCount } : {}),
+    ...(props.questionLength !== undefined ? { question_length: props.questionLength } : {}),
+    ...(props.memoLength !== undefined ? { memo_length: props.memoLength } : {}),
+    ...(props.memoCount !== undefined ? { memo_count: props.memoCount } : {}),
+    ...(props.source ? { source: props.source } : {})
+  };
+}
+
+function trackProjectBriefEntered(project, source) {
+  if (!project || !project.id || amplitudeBriefEntryProjectIds.has(project.id)) return;
+  const hasBriefEntry = [
+    project.name,
+    project.audience,
+    project.problem,
+    project.solution,
+    project.pricing,
+    project.alternative,
+    project.narrative
+  ].some((value) => String(value || "").trim());
+  if (!hasBriefEntry) return;
+  amplitudeBriefEntryProjectIds.add(project.id);
+  trackAmplitudeEvent("Entered Project Brief", {
+    project_id: project.id,
+    input_mode: project.inputMode,
+    source
+  });
 }
 
 function handleViewChanged(view) {
