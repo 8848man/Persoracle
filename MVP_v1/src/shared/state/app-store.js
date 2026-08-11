@@ -9,7 +9,7 @@
         solution: project.solution || "",
         pricing: project.pricing || "",
         alternative: project.alternative || "",
-        inputMode: project.inputMode === "narrative" ? "narrative" : "structured",
+        inputMode: project.inputMode === "structured" ? "structured" : "narrative",
         narrative: project.narrative || "",
         syncState: project.syncState || { fieldCount: 0, missing: [], updatedAt: null },
         summary: project.summary || null,

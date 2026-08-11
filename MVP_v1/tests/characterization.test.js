@@ -9,9 +9,12 @@ const MVP_ROOT = path.resolve(__dirname, "..");
 const APP_PATH = path.join(MVP_ROOT, "app.js");
 const RUNTIME_PATH = path.join(MVP_ROOT, "src", "app", "runtime.js");
 const SHARED_CONSTANTS_PATH = path.join(MVP_ROOT, "src", "shared", "constants", "app-constants.js");
+const EVENT_CATALOG_PATH = path.join(MVP_ROOT, "src", "shared", "constants", "event-catalog.js");
 const SHARED_I18N_PATH = path.join(MVP_ROOT, "src", "shared", "i18n", "messages.js");
 const STATIC_TRANSLATIONS_PATH = path.join(MVP_ROOT, "src", "shared", "i18n", "static-translations.js");
 const RUNTIME_UTILS_PATH = path.join(MVP_ROOT, "src", "shared", "utils", "runtime-utils.js");
+const FIREBASE_CLIENT_PATH = path.join(MVP_ROOT, "src", "shared", "services", "firebase-client.js");
+const EVENT_LOGGER_PATH = path.join(MVP_ROOT, "src", "shared", "services", "event-logger.js");
 const CREDIT_REQUEST_SERVICE_PATH = path.join(MVP_ROOT, "src", "shared", "services", "credit-request-service.js");
 const API_CLIENT_PATH = path.join(MVP_ROOT, "src", "shared", "services", "api-client.js");
 const SHARED_STATE_PATH = path.join(MVP_ROOT, "src", "shared", "state", "app-store.js");
@@ -268,6 +271,7 @@ ${runtimeCode}
   renderInputMode = () => {};
 
   const blank = createProject();
+  assert.strictEqual(blank.inputMode, "narrative", "new projects default to narrative input mode");
   blank.name = t("project.untitled");
   blank.audience = "";
   blank.problem = "";
@@ -347,10 +351,10 @@ ${runtimeCode}
   projectStore.deleteProject(singleProjectState, workspaceProject.id);
   assert.strictEqual(singleProjectState.projects.length, 0, "project deletion can remove the final local project");
   assert.strictEqual(singleProjectState.activeProjectId, "", "project deletion clears the active project id when the final project is removed");
-  handleAiRequestError({ code: "insufficient_credits", credits: { remaining: 0, dailyRefillTarget: 100 } });
+  handleAiRequestError({ code: "insufficient_credits", credits: { remaining: 0, dailyRefillTarget: 50 } });
   assert.strictEqual(
     els.toast.textContent,
-    t("toast.creditLimitReached", { remaining: 0, refill: 100 }),
+    t("toast.creditLimitReached", { remaining: 0, refill: 50 }),
     "credit exhaustion surfaces through the localized toast contract"
   );
   let capturedCreditHeaders = null;
@@ -363,7 +367,7 @@ ${runtimeCode}
           result: {
             bucketId: "browser-abc123def456",
             remaining: 88,
-            dailyRefillTarget: 100,
+            dailyRefillTarget: 50,
             headerName: "x-persoracle-user-id",
             costs: { projectSync: 1 }
           }
@@ -972,7 +976,10 @@ async function exerciseServerCharacterization() {
     assert.strictEqual(home.body.includes("./src/shared/constants/app-constants.js"), true, "home page loads the shared constants script");
     assert.strictEqual(home.body.includes("./src/shared/i18n/messages.js"), true, "home page loads the shared i18n script");
     assert.strictEqual(home.body.includes("./src/shared/i18n/static-translations.js"), true, "home page loads the static translations script");
+    assert.strictEqual(home.body.includes("./src/shared/constants/event-catalog.js"), true, "home page loads the event catalog script");
     assert.strictEqual(home.body.includes("./src/shared/utils/runtime-utils.js"), true, "home page loads the shared runtime utils script");
+    assert.strictEqual(home.body.includes("./src/shared/services/firebase-client.js"), true, "home page loads the shared Firebase client script");
+    assert.strictEqual(home.body.includes("./src/shared/services/event-logger.js"), true, "home page loads the event logger script");
     assert.strictEqual(home.body.includes("./src/shared/services/credit-request-service.js"), true, "home page loads the credit request service script");
     assert.strictEqual(home.body.includes("./src/shared/services/api-client.js"), true, "home page loads the shared API client script");
     assert.strictEqual(home.body.includes("./src/shared/state/app-store.js"), true, "home page loads the shared state script");
@@ -1056,6 +1063,18 @@ async function exerciseServerCharacterization() {
     const runtimeUtilsJs = await requestText(port, "/src/shared/utils/runtime-utils.js");
     assert.strictEqual(runtimeUtilsJs.statusCode, 200, "shared runtime utils script is served");
     assert.strictEqual(runtimeUtilsJs.body.includes("createPersoracleRuntimeUtils"), true, "shared runtime utils script exports the runtime utils factory");
+
+    const eventCatalogJs = await requestText(port, "/src/shared/constants/event-catalog.js");
+    assert.strictEqual(eventCatalogJs.statusCode, 200, "event catalog script is served");
+    assert.strictEqual(eventCatalogJs.body.includes("PersoracleEventCatalog"), true, "event catalog script exposes the shared event catalog");
+
+    const firebaseClientJs = await requestText(port, "/src/shared/services/firebase-client.js");
+    assert.strictEqual(firebaseClientJs.statusCode, 200, "shared Firebase client script is served");
+    assert.strictEqual(firebaseClientJs.body.includes("createPersoracleFirebaseClient"), true, "shared Firebase client script exports the Firebase client factory");
+
+    const eventLoggerJs = await requestText(port, "/src/shared/services/event-logger.js");
+    assert.strictEqual(eventLoggerJs.statusCode, 200, "event logger script is served");
+    assert.strictEqual(eventLoggerJs.body.includes("createPersoracleEventLogger"), true, "event logger script exports the event logger factory");
 
     const faviconSvg = await requestText(port, "/assets/favicons/favicon-signal-p.svg");
     assert.strictEqual(faviconSvg.statusCode, 200, "selected SVG favicon is served");
@@ -1301,9 +1320,12 @@ async function main() {
   syntaxCheck(APP_PATH);
   syntaxCheck(RUNTIME_PATH);
   syntaxCheck(SHARED_CONSTANTS_PATH);
+  syntaxCheck(EVENT_CATALOG_PATH);
   syntaxCheck(SHARED_I18N_PATH);
   syntaxCheck(STATIC_TRANSLATIONS_PATH);
   syntaxCheck(RUNTIME_UTILS_PATH);
+  syntaxCheck(FIREBASE_CLIENT_PATH);
+  syntaxCheck(EVENT_LOGGER_PATH);
   syntaxCheck(CREDIT_REQUEST_SERVICE_PATH);
   syntaxCheck(API_CLIENT_PATH);
   syntaxCheck(SHARED_STATE_PATH);

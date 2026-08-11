@@ -18,6 +18,22 @@
       renderInterview(feedback, persona);
       deps.showDialog(deps.els.interviewDialog);
       deps.els.interviewInput.focus();
+      if (typeof deps.trackEvent === "function") {
+        deps.trackEvent("result_interview_opened", {
+          projectId: project.id,
+          personaId,
+          props: {
+            feedbackId: feedback.id
+          }
+        });
+        deps.trackEvent("interview_started", {
+          projectId: project.id,
+          personaId,
+          props: {
+            messageCount: 1
+          }
+        });
+      }
     }
 
     function renderInterview(feedback, persona) {
@@ -50,6 +66,16 @@
       const messages = interview.messages
         .filter((message) => !message.pending)
         .map((message) => ({ role: message.role, content: message.content }));
+      if (typeof deps.trackEvent === "function") {
+        deps.trackEvent("interview_question_sent", {
+          projectId: project.id,
+          personaId: interview.personaId,
+          props: {
+            questionLength: question.length,
+            messageCount: messages.length
+          }
+        });
+      }
       pendingMessage.content = await deps.interviewService.requestInterviewReply(question, persona, feedback, project, messages);
       delete pendingMessage.pending;
       deps.setButtonBusy(deps.els.sendInterview, false);
@@ -70,6 +96,15 @@
       deps.setButtonBusy(deps.els.sendInterview, true);
       deps.els.interviewInput.disabled = true;
       deps.showProgressToast(deps.t("toast.interviewSummarizing"));
+      if (typeof deps.trackEvent === "function") {
+        deps.trackEvent("interview_summary_requested", {
+          projectId: project.id,
+          personaId: interview.personaId,
+          props: {
+            messageCount: messages.length
+          }
+        });
+      }
       try {
         const summary = await deps.interviewService.requestInterviewSummary(interview, persona, feedback, project, messages);
         project.interviewSummaries.unshift(summary);
@@ -90,6 +125,16 @@
         deps.saveState();
         deps.els.interviewDialog.close();
         deps.setStep("interview");
+        if (typeof deps.trackEvent === "function") {
+          deps.trackEvent("interview_summary_completed", {
+            projectId: project.id,
+            personaId: persona.id,
+            status: "success",
+            props: {
+              summaryCount: project.interviewSummaries.length
+            }
+          });
+        }
         deps.showToast(deps.t("toast.interviewSummary"));
       } finally {
         deps.hideProgressToast();
@@ -120,6 +165,15 @@
       deps.projectStore.touchProject(project);
       deps.saveState();
       deps.renderInsightsAndMemos();
+      if (typeof deps.trackEvent === "function") {
+        deps.trackEvent("memo_saved", {
+          projectId: project.id,
+          props: {
+            memoLength: content.length,
+            memoCount: project.memos.length
+          }
+        });
+      }
       deps.showToast(deps.t("toast.memoSaved"));
     }
 

@@ -16,17 +16,25 @@
     }
 
     function showView(view, state) {
+      const previousView = deps.uiStore.getView(state);
       deps.uiStore.setView(state, view);
       deps.saveState();
       deps.render();
       if (view === "landing") deps.window.setTimeout(deps.resizeCanvas, 0);
+      if (view !== previousView && typeof deps.onViewChanged === "function") {
+        deps.onViewChanged(view, previousView, state);
+      }
     }
 
     function setStep(step, state, shouldSave = true) {
+      const previousStep = deps.uiStore.getStep(state);
       if (!deps.uiStore.setStep(state, step)) return;
       if (step === "personas") deps.ensureRecommendations(deps.getActiveProject(), true);
       if (shouldSave) deps.saveState();
       deps.render();
+      if (step !== previousStep && typeof deps.onStepChanged === "function") {
+        deps.onStepChanged(step, previousStep, state);
+      }
     }
 
     return {

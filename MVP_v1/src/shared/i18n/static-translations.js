@@ -13,6 +13,7 @@
     function applyStaticTranslations() {
       document.documentElement.lang = currentLang();
       document.title = t("app.title");
+      setText(".brand-mark small", "brand.subtitle");
       setText("#creditButtonLabel", "nav.credits");
       setText("#languageToggle", "nav.languageToggle");
       setText("#exportData", "nav.export");
@@ -123,6 +124,7 @@
       setAttr("#motionToggle", "aria-label", "nav.motionTitle");
       setAttr("#projectList", "aria-label", "workspace.projectList");
       setAttr(".workspace-summary", "aria-label", "workspace.summary");
+      setAttr(".signal-console", "aria-label", "landing.snapshotLabel");
       setAttr("#librarySearch", "placeholder", "library.search");
       setAttr("#projectName", "placeholder", "example.title");
       setAttr("#projectAudience", "placeholder", "example.audience");

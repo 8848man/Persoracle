@@ -25,6 +25,15 @@
       deps.setButtonBusy(deps.els.summarizeProject, true);
       deps.setSummaryGenerationActive(true);
       deps.renderSummary();
+      if (typeof deps.trackEvent === "function") {
+        deps.trackEvent("project_summary_requested", {
+          projectId: project.id,
+          props: {
+            hasNarrative: Boolean(String(project.narrative || "").trim()),
+            selectedPersonaCount: project.selectedPersonaIds.length
+          }
+        });
+      }
       try {
         const [summary] = await Promise.all([
           deps.summaryService.requestProjectSummary(project),
@@ -37,7 +46,25 @@
         deps.setSummaryGenerationActive(false);
         deps.setButtonBusy(deps.els.summarizeProject, false);
         deps.render();
+        if (typeof deps.trackEvent === "function") {
+          deps.trackEvent("project_summary_completed", {
+            projectId: project.id,
+            status: "success",
+            props: {
+              unknownCount: Array.isArray(summary.unknowns) ? summary.unknowns.length : 0,
+              selectedPersonaCount: project.selectedPersonaIds.length
+            }
+          });
+        }
         deps.showToast(deps.t("toast.summaryGenerated"));
+      } catch (error) {
+        if (typeof deps.trackEvent === "function") {
+          deps.trackEvent("project_summary_failed", {
+            projectId: project.id,
+            status: "error"
+          });
+        }
+        throw error;
       } finally {
         if (deps.isSummaryGenerationActive()) {
           deps.setSummaryGenerationActive(false);

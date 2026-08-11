@@ -55,10 +55,29 @@
     }
 
     async function refreshRecommendationsWithAi(project, selectIfEmpty) {
+      if (typeof deps.trackEvent === "function") {
+        deps.trackEvent("persona_recommend_requested", {
+          projectId: project.id,
+          props: {
+            selectedPersonaCount: project.selectedPersonaIds.length,
+            refreshCount: Number(project.recommendationRefreshCount) || 0
+          }
+        });
+      }
       const recommendation = await deps.personaRecommendationService.requestPersonaRecommendations(project);
       const ids = recommendation.ids;
       applyRecommendedPersonaIds(project, ids, selectIfEmpty);
       applyRecommendedPersonaDetails(project, ids, recommendation.aiResult);
+      if (typeof deps.trackEvent === "function") {
+        deps.trackEvent("persona_recommend_completed", {
+          projectId: project.id,
+          status: "success",
+          props: {
+            selectedPersonaCount: project.selectedPersonaIds.length,
+            recommendationCount: ids.length
+          }
+        });
+      }
     }
 
     function getLocalRecommendedPersonaIds(project, rotation = Number(project.recommendationRefreshCount) || 0) {
@@ -88,6 +107,7 @@
     function togglePersona(id) {
       const project = deps.getActiveProject();
       const selected = new Set(project.selectedPersonaIds);
+      const removed = selected.has(id);
       if (selected.has(id)) {
         selected.delete(id);
       } else {
@@ -105,6 +125,15 @@
       renderPersonas();
       deps.renderProjectChrome();
       deps.renderWorkspace();
+      if (typeof deps.trackEvent === "function") {
+        deps.trackEvent(removed ? "persona_removed" : "persona_selected", {
+          projectId: project.id,
+          personaId: id,
+          props: {
+            selectedPersonaCount: project.selectedPersonaIds.length
+          }
+        });
+      }
     }
 
     function openPersonaDetail(id) {
@@ -128,6 +157,15 @@
         renderPersonas();
         deps.renderValidation();
         deps.renderInsightsAndMemos();
+        if (typeof deps.trackEvent === "function") {
+          deps.trackEvent("persona_patch_saved", {
+            projectId: project.id,
+            personaId,
+            props: {
+              patchLength: project.personaPatches[personaId].length
+            }
+          });
+        }
         deps.showToast(deps.t("toast.patchSaved"));
       });
       deps.els.personaDialogContent.querySelector("#clonePersona").addEventListener("click", (event) => {
@@ -169,6 +207,16 @@
       deps.els.customDialog.close();
       renderPersonas();
       deps.renderProjectChrome();
+      if (typeof deps.trackEvent === "function") {
+        deps.trackEvent("persona_custom_created", {
+          projectId: project.id,
+          personaId: persona.id,
+          props: {
+            selectedPersonaCount: project.selectedPersonaIds.length,
+            sourcePresetId: ""
+          }
+        });
+      }
       deps.showToast(deps.t("toast.customCreated"));
     }
 
@@ -195,6 +243,16 @@
       deps.saveState();
       renderPersonas();
       deps.renderProjectChrome();
+      if (typeof deps.trackEvent === "function") {
+        deps.trackEvent("persona_custom_created", {
+          projectId: project.id,
+          personaId: persona.id,
+          props: {
+            selectedPersonaCount: project.selectedPersonaIds.length,
+            sourcePresetId: source.id
+          }
+        });
+      }
       deps.showToast(deps.t("toast.customCopy"));
       return true;
     }

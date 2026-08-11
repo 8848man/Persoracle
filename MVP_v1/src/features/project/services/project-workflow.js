@@ -12,6 +12,7 @@
 
     function setInputMode(mode) {
       const project = deps.getActiveProject();
+      const previousMode = project.inputMode === "narrative" ? "narrative" : "structured";
       project.inputMode = mode === "narrative" ? "narrative" : "structured";
       if (project.inputMode === "narrative" && !project.narrative.trim()) {
         project.narrative = buildNarrativeFromStructured(project);
@@ -26,6 +27,15 @@
       deps.renderSummary();
       deps.renderWorkspace();
       deps.renderProjectChrome();
+      if (project.inputMode !== previousMode && typeof deps.trackEvent === "function") {
+        deps.trackEvent("project_input_mode_changed", {
+          projectId: project.id,
+          props: {
+            mode: project.inputMode,
+            filledFieldCount: countFilledBriefFields(project)
+          }
+        });
+      }
     }
 
     function renderInputMode() {
@@ -54,24 +64,58 @@
         if (shouldToast) deps.showToast(deps.t("toast.noNarrative"));
         return false;
       }
-      const extracted = await deps.projectBriefService.requestProjectSync(narrative, options);
-      ["audience", "problem", "solution", "pricing", "alternative"].forEach((field) => {
-        if (extracted[field]) project[field] = extracted[field];
-      });
-      project.narrative = narrative;
-      project.syncState = {
-        fieldCount: countFilledBriefFields(project),
-        missing: getMissingBriefFields(project),
-        updatedAt: new Date().toISOString()
-      };
-      deps.projectStore.touchProject(project);
-      setBriefForm(project);
-      deps.saveState();
-      renderInputMode();
-      deps.renderWorkspace();
-      deps.renderProjectChrome();
-      if (shouldToast) deps.showToast(deps.t("toast.synced"));
-      return true;
+      if (typeof deps.trackEvent === "function") {
+        deps.trackEvent("project_sync_requested", {
+          projectId: project.id,
+          props: {
+            hasNarrative: Boolean(narrative),
+            narrativeLength: narrative.length,
+            localOnly: Boolean(options.localOnly)
+          }
+        });
+      }
+      try {
+        const extracted = await deps.projectBriefService.requestProjectSync(narrative, options);
+        ["audience", "problem", "solution", "pricing", "alternative"].forEach((field) => {
+          if (extracted[field]) project[field] = extracted[field];
+        });
+        project.narrative = narrative;
+        project.syncState = {
+          fieldCount: countFilledBriefFields(project),
+          missing: getMissingBriefFields(project),
+          updatedAt: new Date().toISOString()
+        };
+        deps.projectStore.touchProject(project);
+        setBriefForm(project);
+        deps.saveState();
+        renderInputMode();
+        deps.renderWorkspace();
+        deps.renderProjectChrome();
+        if (typeof deps.trackEvent === "function") {
+          deps.trackEvent("project_sync_completed", {
+            projectId: project.id,
+            status: "success",
+            props: {
+              fieldCount: project.syncState.fieldCount,
+              missingFieldCount: project.syncState.missing.length,
+              localOnly: Boolean(options.localOnly)
+            }
+          });
+        }
+        if (shouldToast) deps.showToast(deps.t("toast.synced"));
+        return true;
+      } catch (error) {
+        if (typeof deps.trackEvent === "function") {
+          deps.trackEvent("project_sync_failed", {
+            projectId: project.id,
+            status: "error",
+            props: {
+              localOnly: Boolean(options.localOnly)
+            }
+          });
+        }
+        throw error;
+      }
     }
 
     function normalizeSyncedFields(input) {
@@ -135,6 +179,14 @@
       deps.renderWorkspace();
       deps.renderProjectChrome();
       deps.renderSummary();
+      if (typeof deps.trackEvent === "function") {
+        deps.trackEvent("project_example_filled", {
+          projectId: project.id,
+          props: {
+            fieldCount: project.syncState.fieldCount
+          }
+        });
+      }
       if (shouldToast) deps.showToast(deps.t("toast.exampleFilled"));
       return true;
     }

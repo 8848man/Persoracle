@@ -23,6 +23,14 @@
       ];
       const selectedPersonas = project.selectedPersonaIds.map(deps.getPersonaById).filter(Boolean);
       const validationRequest = deps.feedbackService.requestPersonaValidation(project, selectedPersonas);
+      if (typeof deps.trackEvent === "function") {
+        deps.trackEvent("validation_requested", {
+          projectId: project.id,
+          props: {
+            selectedPersonaCount: selectedPersonas.length
+          }
+        });
+      }
 
       updateProgress(stages[0]);
       await deps.delay(420);
@@ -32,22 +40,45 @@
       await deps.delay(420);
       updateProgress(stages[3]);
 
-      const feedback = await validationRequest;
-      const run = {
-        id: `run-${Date.now()}`,
-        status: "completed",
-        createdAt: new Date().toISOString(),
-        feedback
-      };
-      updateProgress(stages[4]);
-      project.validationRuns.unshift(run);
-      project.insights.unshift(...extractInsights(project, run));
-      deps.projectStore.touchProject(project);
-      deps.saveState();
-      deps.setButtonBusy(deps.els.runValidation, false);
-      deps.document.body.classList.remove("is-busy");
-      deps.render();
-      deps.showToast(deps.t("toast.validationSaved"));
+      try {
+        const feedback = await validationRequest;
+        const run = {
+          id: `run-${Date.now()}`,
+          status: "completed",
+          createdAt: new Date().toISOString(),
+          feedback
+        };
+        updateProgress(stages[4]);
+        project.validationRuns.unshift(run);
+        project.insights.unshift(...extractInsights(project, run));
+        deps.projectStore.touchProject(project);
+        deps.saveState();
+        deps.setButtonBusy(deps.els.runValidation, false);
+        deps.document.body.classList.remove("is-busy");
+        deps.render();
+        if (typeof deps.trackEvent === "function") {
+          deps.trackEvent("validation_completed", {
+            projectId: project.id,
+            status: "success",
+            props: {
+              selectedPersonaCount: selectedPersonas.length,
+              feedbackCount: feedback.length
+            }
+          });
+        }
+        deps.showToast(deps.t("toast.validationSaved"));
+      } catch (error) {
+        if (typeof deps.trackEvent === "function") {
+          deps.trackEvent("validation_failed", {
+            projectId: project.id,
+            status: "error",
+            props: {
+              selectedPersonaCount: selectedPersonas.length
+            }
+          });
+        }
+        throw error;
+      }
     }
 
     function updateProgress(stage) {
